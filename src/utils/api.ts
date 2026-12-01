@@ -1165,8 +1165,8 @@ export async function previewConversation(companyId: string, destinatario: Parti
   return conversationsRequest(`/preview?${qs}`, token, 'No se pudo preparar la conversación');
 }
 
-/** POST /conversations (201) — primer mensaje. 403 (plan, bloqueada, fuera de red, destinatario no
- * recibe), 404 (la persona no es miembro activo), 409 (cupo agotado). */
+/** POST /conversations (201) — primer mensaje. 403 (plan, bloqueada, destinatario no recibe), 404 (la
+ * persona no es miembro activo o su empresa está fuera de tu red: mismo mensaje), 409 (cupo agotado). */
 export async function startConversation(
   companyId: string,
   destinatario: Participante,

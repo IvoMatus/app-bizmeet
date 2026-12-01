@@ -95,7 +95,7 @@ export function ContactButton({ post }: { post: PostView }) {
         </ThemedText>
       </Pressable>
       {error ? (
-        // 403 del preview: plan sin el derecho → CTA de plan; fuera de red / destinatario no recibe → solo el mensaje.
+        // Error del preview: plan sin el derecho (403) → CTA de plan; destinatario no recibe (403) / fuera de red (404) → solo el mensaje.
         <PlanNotice message={error} planCta={context?.derechos['start-conversation']?.motivo === 'PLAN'} />
       ) : noQuota ? (
         <PlanNotice message={NO_QUOTA} planCta />
