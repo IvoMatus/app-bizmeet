@@ -1,10 +1,11 @@
-import { useAuth, useUser } from '@clerk/expo';
+import { useUser } from '@clerk/expo';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { useAuthToken } from '@/hooks/use-auth-token';
+import { useSignOut } from '@/hooks/use-push-notifications';
 
 import { ThemedText } from '@/components/themed-text';
 import { IdentitySection, KycSection, SecuritySection } from '@/components/profile/profile-sections';
@@ -18,7 +19,7 @@ import { fetchUserProfile, uploadIdentityDocument } from '@/utils/api';
 
 export default function PerfilScreen() {
   const theme = useTheme();
-  const { signOut } = useAuth();
+  const signOut = useSignOut();
   const { user } = useUser();
   const getToken = useAuthToken();
   const [profile, setProfile] = useState<ProfileData | null>(null);

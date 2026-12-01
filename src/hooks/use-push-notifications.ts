@@ -1,12 +1,12 @@
 import { useAuth } from '@clerk/expo';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useAuthToken } from '@/hooks/use-auth-token';
-import { registerPushToken } from '@/utils/api';
+import { registerPushToken, unregisterPushToken } from '@/utils/api';
 
 /** `data` que manda el API (ExpoPushMessageNotifier) con cada mensaje nuevo. */
 type PushData = { type?: string; conversationId?: string; companyId?: string };
@@ -28,6 +28,10 @@ Notifications.setNotificationHandler({
 // El tap que abrió la app en frío llega por getLastNotificationResponse y puede volver a llegar
 // por el listener: se navega una sola vez por notificación.
 let handledNotificationId: string | null = null;
+
+// El token que este dispositivo dejó registrado en el API (lo quita useSignOut). Se vuelve a
+// fijar en cada arranque: el registro corre siempre al montar las tabs.
+let registeredPushToken: string | null = null;
 
 /**
  * Push de mensajes: registra el Expo push token del dispositivo en el API y, al tocar un push de
@@ -58,7 +62,9 @@ export function usePushNotifications() {
       // projectId: lo toma solo de app.json (extra.eas.projectId).
       const { data: pushToken } = await Notifications.getExpoPushTokenAsync();
       const token = await getToken();
-      if (token) await registerPushToken(userId, pushToken, token);
+      if (!token) return;
+      await registerPushToken(userId, pushToken, token);
+      registeredPushToken = pushToken;
     })().catch((e: unknown) => {
       // Sin push no se rompe nada: los mensajes igual llegan por polling. Típico en dev: falta
       // google-services.json (FCM) en el build de Android, o el perfil todavía no existe (404).
@@ -85,4 +91,30 @@ export function usePushNotifications() {
     const sub = Notifications.addNotificationResponseReceivedListener(open);
     return () => sub.remove();
   }, [setActiveCompanyId]);
+}
+
+/**
+ * Cerrar sesión desde la app: antes del signOut de Clerk (el DELETE necesita su Bearer) quita del
+ * API el token de este dispositivo, para que no le sigan llegando los mensajes de esta cuenta. Si
+ * falla (sin red, etc.) solo avisa y cierra la sesión igual.
+ * ponytail: el sign-out forzado por 401 (use-auth-token.ts) no pasa por acá — el Bearer ya fue
+ * rechazado; el token queda hasta el próximo login en el dispositivo (el PATCH se lo saca a la
+ * cuenta anterior).
+ */
+export function useSignOut() {
+  const { signOut, userId } = useAuth();
+  const getToken = useAuthToken();
+  return useCallback(async () => {
+    const pushToken = registeredPushToken;
+    if (pushToken && userId) {
+      registeredPushToken = null;
+      try {
+        const token = await getToken();
+        if (token) await unregisterPushToken(userId, pushToken, token);
+      } catch (e) {
+        console.warn('[push] no se pudo quitar el token al cerrar sesión', e);
+      }
+    }
+    await signOut();
+  }, [signOut, userId, getToken]);
 }

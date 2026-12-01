@@ -1,8 +1,8 @@
-import { useClerk } from '@clerk/expo';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { AuthScreenShell } from '@/components/register/auth-screen-shell';
 import { AVISO_PRIVACIDAD_VERSION, PrivacyConsent } from '@/components/register/privacy-consent';
+import { useSignOut } from '@/hooks/use-push-notifications';
 
 import { useRegisterForm } from './_layout';
 
@@ -13,7 +13,7 @@ import { useRegisterForm } from './_layout';
  * (`avisoPrivacidad`, obligatorio). */
 export default function AvisoPrivacidadScreen() {
   const { completar } = useLocalSearchParams<{ completar?: string }>();
-  const { signOut } = useClerk();
+  const signOut = useSignOut();
   const { setAvisoPrivacidad } = useRegisterForm();
 
   return (

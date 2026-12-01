@@ -208,6 +208,17 @@ export async function registerPushToken(clerkUserId: string, pushToken: string, 
   if (!response.ok) throw new Error(`No se pudo registrar el token de notificaciones (${response.status}).`);
 }
 
+/** DELETE /users/:clerkUserId/push-token (sign-out): quita el token de ESTE dispositivo. 204,
+ * idempotente — si el guardado ya es otro, no lo toca. */
+export async function unregisterPushToken(clerkUserId: string, pushToken: string, token: string): Promise<void> {
+  const response = await fetch(`${API_URL}/users/${clerkUserId}/push-token`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ pushToken }),
+  });
+  if (!response.ok) throw new Error(`No se pudo quitar el token de notificaciones (${response.status}).`);
+}
+
 /** Creates the BizMeet user profile in api-bizmeet, linked by Clerk's user id. */
 export async function createUserProfile(input: CreateUserProfileInput, token: string): Promise<void> {
   const response = await fetch(`${API_URL}/users`, {
