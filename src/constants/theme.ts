@@ -130,6 +130,12 @@ export const Colors = {
     // Overlay animado del splash (animated-icon.tsx): igual al backgroundColor de
     // expo-splash-screen en app.json — si cambia uno, cambiar el otro.
     splashBackground: '#208AEF',
+    // Logos de redes (Ver/Crear Publicación, Figma 2043:2042): color de marca, igual en los dos modos.
+    // X y TikTok van con textPrimary; Sitio web con accent.
+    brandLinkedin: '#0077b5',
+    brandYoutube: '#ff0000',
+    brandInstagram: '#e1306c',
+    brandFacebook: '#1877f2',
     ...WelcomeColors,
   },
   dark: {
@@ -190,6 +196,10 @@ export const Colors = {
     // = `success` (8.7:1 sobre successSurface): en oscuro no cambia nada.
     successText: '#57e247',
     splashBackground: '#208AEF',
+    brandLinkedin: '#0077b5',
+    brandYoutube: '#ff0000',
+    brandInstagram: '#e1306c',
+    brandFacebook: '#1877f2',
     ...WelcomeColors,
   },
 } as const;

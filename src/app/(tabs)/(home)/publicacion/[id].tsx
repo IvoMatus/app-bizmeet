@@ -9,6 +9,7 @@ import { useAuthToken } from '@/hooks/use-auth-token';
 import { ContactButton } from '@/components/messages/contact-button';
 import { PostAttachmentGallery } from '@/components/post/post-attachment-gallery';
 import { POST_TYPE_LABEL, timeAgo } from '@/components/post/post-data';
+import { ImpactMetricsGrid, PostChannelsCard } from '@/components/post/post-extras';
 import { rubroNombre, useRubrosCatalog } from '@/components/post/use-rubros-catalog';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -187,7 +188,10 @@ export default function PublicacionDetalleScreen() {
             <ThemedText type="body" style={{ color: theme.textMuted }}>
               {post.descripcion}
             </ThemedText>
+            <ImpactMetricsGrid metrics={post.impactMetrics} />
           </View>
+
+          <PostChannelsCard socialMedia={post.socialMedia} companyName={post.empresa?.name ?? author?.name ?? null} />
 
           <View style={[styles.card, styles.reactionsCard, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
             {/* TODO T3.3: likes/comentarios reales — el backend hoy no expone contadores. */}

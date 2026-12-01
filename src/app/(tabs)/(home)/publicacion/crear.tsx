@@ -11,6 +11,7 @@ import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { AttachmentDropzone } from '@/components/post/attachment-dropzone';
 import { AttachmentThumbnail } from '@/components/post/attachment-thumbnail';
 import { POST_TYPE_CHIPS, type PostTypeChip } from '@/components/post/post-data';
+import { ImpactMetricsEditor, SocialMediaSelector, type ImpactMetricsValues } from '@/components/post/post-extras-fields';
 import { useCompanyBlocked } from '@/components/post/use-company-blocked';
 import { usePostAttachments } from '@/components/post/use-post-attachments';
 import { useRubrosCatalog } from '@/components/post/use-rubros-catalog';
@@ -21,14 +22,17 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useActiveCompany } from '@/hooks/use-active-company';
 import { useTheme } from '@/hooks/use-theme';
-import { createPost, fetchPostQuota, type AdjuntoView, type PostQuotaView, type Rubro } from '@/utils/api';
+import { createPost, fetchPostQuota, type AdjuntoView, type PostQuotaView, type Rubro, type SocialMediaKey } from '@/utils/api';
 
 const MAX_PHOTOS = 3;
 
-type CreatePostForm = {
+type CreatePostForm = ImpactMetricsValues & {
   title: string;
   description: string;
+  industries: string[];
+  socialMediaKeys: SocialMediaKey[];
 };
 
 /** RN-PUB-03: saldo por tipo, siempre contra el backend — sin valor fijo en el componente. */
@@ -138,7 +142,7 @@ function IndustrySelector({
   onRetry,
   saldoDisponible,
 }: {
-  control: Control<CreatePostForm & { industries: string[] }>;
+  control: Control<CreatePostForm>;
   rubros: Rubro[] | null;
   error: string | null;
   onRetry: () => void;
@@ -146,9 +150,7 @@ function IndustrySelector({
   saldoDisponible: number | null;
 }) {
   const theme = useTheme();
-  // ponytail: industries isn't part of CreatePostForm's typed fields — cast locally instead of
-  // widening the whole form type, since this is the only field that needs it.
-  const { field } = useController({ control: control as unknown as Control<{ industries: string[] }>, name: 'industries' });
+  const { field } = useController({ control, name: 'industries' });
   const selected: string[] = field.value ?? [];
 
   // UX preventiva simple: no deja agregar más rubros de los que alcanza el saldo total. La
@@ -287,9 +289,14 @@ export default function CrearPublicacionScreen() {
   const theme = useTheme();
   const getToken = useAuthToken();
   const { companyId } = useLocalSearchParams<{ companyId: string }>();
-  const { control, handleSubmit } = useForm<CreatePostForm & { industries: string[] }>({
-    defaultValues: { title: '', description: '', industries: [] },
+  const { control, handleSubmit } = useForm<CreatePostForm>({
+    defaultValues: { title: '', description: '', industries: [], socialMediaKeys: [], impactMetrics: [] },
   });
+  const { field: socialField } = useController({ control, name: 'socialMediaKeys' });
+  // ponytail: redes de GET /companies/mine (cargadas al iniciar); si cambiaron en otro dispositivo
+  // la API responde 400 con su mensaje, que se muestra tal cual.
+  const { companies } = useActiveCompany();
+  const companySocialMedia = companies?.find((m) => m.company.id === companyId)?.company.socialMedia;
   const [selectedType, setSelectedType] = useState<PostTypeChip>(POST_TYPE_CHIPS[0]);
   const { attachments, add: addPhoto, remove: removePhoto, retry: retryPhoto, uploading: photosUploading } = usePostAttachments(
     companyId,
@@ -310,7 +317,7 @@ export default function CrearPublicacionScreen() {
   const outOfQuota = typeQuota ? !typeQuota.permitida || typeQuota.saldo <= 0 : false;
   const canPublish = !outOfQuota && !!quota && !quotaError && !blocked && !photosUploading;
 
-  function onSubmit(data: CreatePostForm & { industries: string[] }) {
+  function onSubmit(data: CreatePostForm) {
     if (!canPublish || submitting) return;
     setSubmitting(true);
     const adjuntos: AdjuntoView[] = attachments
@@ -328,6 +335,14 @@ export default function CrearPublicacionScreen() {
             titulo: data.title,
             descripcion: data.description,
             adjuntos,
+            ...(data.socialMediaKeys.length > 0 && { socialMediaKeys: data.socialMediaKeys }),
+            ...(data.impactMetrics.length > 0 && {
+              impactMetrics: data.impactMetrics.map(({ label, value, caption }) => ({
+                label: label.trim(),
+                value: value.trim(),
+                ...(caption.trim() && { caption: caption.trim() }),
+              })),
+            }),
           },
           token
         );
@@ -414,6 +429,9 @@ export default function CrearPublicacionScreen() {
             rows={4}
             rules={{ required: 'Requerido' }}
           />
+          {/* Control es invariante en su tipo: el sub-form tipado aparte necesita el cast. */}
+          <ImpactMetricsEditor control={control as unknown as Control<ImpactMetricsValues>} />
+          <SocialMediaSelector socialMedia={companySocialMedia} value={socialField.value} onChange={socialField.onChange} />
         </ScrollView>
 
         <View style={styles.footer}>

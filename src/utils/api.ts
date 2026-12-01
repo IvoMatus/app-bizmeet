@@ -289,7 +289,21 @@ export type CompanyView = {
   plan: CompanyPlanCode;
   verified: boolean;
   estado: 'ACTIVA' | 'PENDIENTE_PAGO' | 'BLOQUEADA';
+  /** Todas las redes siempre presentes; null = no cargada. */
+  socialMedia: SocialMedia;
 };
+
+/** Mismo orden y claves que `REDES_SOCIALES` de api-bizmeet (company/domain/redes-sociales.ts). */
+export const SOCIAL_MEDIA_KEYS = ['linkedin', 'instagram', 'facebook', 'x', 'tiktok', 'youtube', 'website'] as const;
+export type SocialMediaKey = (typeof SOCIAL_MEDIA_KEYS)[number];
+export type SocialMedia = Record<SocialMediaKey, string | null>;
+
+/** Límites de `ImpactMetricDto` (post.entity.ts) — el form los aplica igual que la API. */
+export const IMPACT_METRICS_MAX = 4;
+export const IMPACT_LABEL_MAX = 40;
+export const IMPACT_VALUE_MAX = 20;
+export const IMPACT_CAPTION_MAX = 60;
+export type ImpactMetric = { label: string; value: string; caption: string | null };
 
 export type MyCompany = { company: CompanyView; rol: 'ADMINISTRADOR' | 'INVITADO' };
 
@@ -463,6 +477,11 @@ export type PostView = {
    * `GET /companies/:id` por cada autor distinto del feed (ver `post-card.tsx`). */
   /** null si la empresa autora ya no existe (mostrar "Empresa no disponible"). */
   empresa: { id: string; name: string; tipo: 'CLUB' | 'CLIENTE' | 'PARTNER'; verified: boolean } | null;
+  /** Lo que eligió el autor (para un futuro editor); para renderizar usar `socialMedia`. */
+  socialMediaKeys: SocialMediaKey[];
+  /** `socialMediaKeys` ya resueltas con las URLs actuales de la empresa (la que ya no tiene se omite). */
+  socialMedia: { key: SocialMediaKey; url: string }[];
+  impactMetrics: ImpactMetric[];
 };
 
 /** RN-PUB-06: lo único que ve el perfil básico de un requerimiento. */
@@ -532,6 +551,9 @@ export type CreatePostInput = {
   titulo: string;
   descripcion: string;
   adjuntos?: AdjuntoView[];
+  /** Solo redes con URL en `company.socialMedia` (si no, 400); sin duplicados, se respeta el orden. */
+  socialMediaKeys?: SocialMediaKey[];
+  impactMetrics?: { label: string; value: string; caption?: string }[];
 };
 
 /**
