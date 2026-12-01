@@ -4,8 +4,11 @@ import { BottomTabBar } from '@/components/navigation/bottom-tab-bar';
 import { TabHeader } from '@/components/navigation/tab-stack';
 import { MOCK_PROFILE } from '@/components/profile/profile-data';
 import { ProfileAvatarProvider } from '@/hooks/use-profile-avatar';
+import { usePushNotifications } from '@/hooks/use-push-notifications';
 
 export default function AppTabs() {
+  // Solo nativo: app-tabs.web.tsx no lo monta.
+  usePushNotifications();
   return (
     // Avatar compartido por la barra y los topbars: monta acá, al entrar a la app (ver
     // use-profile-avatar.tsx), no en la raíz.

@@ -197,6 +197,17 @@ export async function updateUserProfile(
   return response.json();
 }
 
+/** PATCH /users/:clerkUserId/push-token: Expo push token del dispositivo (push de mensajes nuevos).
+ * 404 si el perfil todavía no existe. */
+export async function registerPushToken(clerkUserId: string, pushToken: string, token: string): Promise<void> {
+  const response = await fetch(`${API_URL}/users/${clerkUserId}/push-token`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ pushToken }),
+  });
+  if (!response.ok) throw new Error(`No se pudo registrar el token de notificaciones (${response.status}).`);
+}
+
 /** Creates the BizMeet user profile in api-bizmeet, linked by Clerk's user id. */
 export async function createUserProfile(input: CreateUserProfileInput, token: string): Promise<void> {
   const response = await fetch(`${API_URL}/users`, {

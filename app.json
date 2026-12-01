@@ -38,6 +38,13 @@
       "@clerk/expo",
       "expo-secure-store",
       [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#1d96ac"
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "BizMeet necesita acceso a tus fotos para tu foto de perfil."

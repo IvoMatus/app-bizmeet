@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, FlatList, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -17,6 +17,7 @@ import { showAlert } from '@/components/ui/app-alert';
 import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useAuthToken } from '@/hooks/use-auth-token';
+import { setOpenConversation } from '@/hooks/use-push-notifications';
 import { useTheme } from '@/hooks/use-theme';
 import { startConversation, type AdjuntoMensaje, type MensajeInput } from '@/utils/api';
 
@@ -50,6 +51,13 @@ export default function ConversacionScreen() {
   const { messages, leidoHasta, contraparte, error, hasOlder, loadOlder, send, isMine, retry, attachmentUrl } = useConversationMessages(
     isNew ? null : params.id,
     companyId
+  );
+  // Con esta conversación en pantalla, su push no se muestra en primer plano (use-push-notifications).
+  useFocusEffect(
+    useCallback(() => {
+      setOpenConversation(isNew ? null : params.id);
+      return () => setOpenConversation(null);
+    }, [isNew, params.id])
   );
   // Lo que respondió el backend al enviar: 409 (sin cupo) / 403 (solo lectura).
   const [noQuota, setNoQuota] = useState(false);
