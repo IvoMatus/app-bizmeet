@@ -57,7 +57,7 @@ const RED_DOMINIOS: Record<Exclude<SocialMediaKey, 'website'>, string[]> = {
 };
 
 const RED_PLACEHOLDER: Record<SocialMediaKey, string> = {
-  linkedin: 'https://linkedin.com/company/tu-empresa',
+  linkedin: 'https://linkedin.com/company/tuempresa',
   instagram: 'https://instagram.com/tuempresa',
   facebook: 'https://facebook.com/tuempresa',
   x: 'https://x.com/tuempresa',
@@ -74,11 +74,11 @@ function socialUrlError(key: SocialMediaKey, value: string): string | undefined 
   const url = value.trim();
   if (url === '') return undefined;
   const host = /^https:\/\/(?:[^@/]+@)?([^:/?#\s]+)/i.exec(url)?.[1].toLowerCase();
-  if (!host || !host.includes('.')) return 'Pega la URL completa, empezando con https://';
+  if (!host || !host.includes('.')) return 'Pega la URL completa; debe comenzar con https://';
   if (key === 'website') return undefined;
   const dominios = RED_DOMINIOS[key];
   if (dominios.some((d) => host === d || host.endsWith(`.${d}`))) return undefined;
-  return `Esa URL no es de ${SOCIAL_MEDIA_LABEL[key]} (${dominios.join(' o ')}).`;
+  return `Esa URL no es de ${SOCIAL_MEDIA_LABEL[key]} (${dominios.join(' o ')})`;
 }
 
 if (__DEV__) {
@@ -539,9 +539,9 @@ export default function EditarEmpresaScreen() {
             <FormSection
               squareIcon
               icon={<SectionIcon name={{ ios: 'link', android: 'link', web: 'link' }} />}
-              title="Redes sociales"
+              title="Redes Sociales"
               subtitle="Solo las ven los miembros."
-              action={<StatusPill label={`${redesCargadas} / ${SOCIAL_MEDIA_KEYS.length} cargadas`} variant="accent" />}>
+              action={<StatusPill label={`${redesCargadas} de ${SOCIAL_MEDIA_KEYS.length} agregadas`} variant="accent" />}>
               {SOCIAL_MEDIA_KEYS.map((key) => (
                 <Controller
                   key={key}

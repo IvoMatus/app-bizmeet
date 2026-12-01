@@ -48,7 +48,7 @@ export function SocialGlyph({ socialKey, size, color }: { socialKey: SocialMedia
 }
 
 /**
- * "Canales y Redes Oficiales" (Figma 2043:2176/2043:652): LinkedIn, YouTube y Sitio web como
+ * "Redes Sociales" (Figma 2043:2176/2043:652, ahí "Canales y Redes Oficiales"): LinkedIn, YouTube y Sitio web como
  * filas grandes; Instagram, X, Facebook y TikTok como tiles. Sin redes, no se muestra.
  */
 export function PostChannelsCard({ socialMedia, companyName }: { socialMedia: PostView['socialMedia']; companyName: string | null }) {
@@ -68,10 +68,10 @@ export function PostChannelsCard({ socialMedia, companyName }: { socialMedia: Po
             <SocialIcon name="link" color={theme.accent} width={14} height={14} />
           </View>
           <ThemedText type="smallBold" accessibilityRole="header" style={[styles.cardTitle, { color: theme.textPrimary }]}>
-            Canales y Redes Oficiales
+            Redes Sociales
           </ThemedText>
         </View>
-        <StatusPill variant="neutral" label={`${count} Canal${count === 1 ? '' : 'es'}`} />
+        <StatusPill variant="neutral" label={`${count} ${count === 1 ? 'red' : 'redes'}`} />
       </View>
       <ThemedText type="small" style={{ color: theme.textMuted }}>
         Conéctate directamente con el equipo ejecutivo de {empresa} y accede a coberturas exclusivas:

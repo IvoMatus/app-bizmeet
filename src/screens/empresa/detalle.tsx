@@ -57,13 +57,13 @@ function SocialMediaCard({ company }: { company: CompanyMemberView }) {
     <View style={[styles.card, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
       <View style={styles.cardHeader}>
         <ThemedText accessibilityRole="header" style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-          Redes sociales
+          Redes Sociales
         </ThemedText>
         <StatusPill label="Solo miembros" icon="lock" />
       </View>
       {redes.length === 0 ? (
         <ThemedText type="small" style={{ color: theme.textMuted }}>
-          La empresa todavía no cargó sus redes sociales.
+          La empresa aún no ha agregado sus redes sociales.
         </ThemedText>
       ) : (
         <View style={styles.badgeRow}>

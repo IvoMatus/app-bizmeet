@@ -50,7 +50,7 @@ export function SocialMediaSelector({
 }) {
   const theme = useTheme();
   const options = SOCIAL_MEDIA_KEYS.filter((key) => !!socialMedia?.[key]);
-  // Sin redes cargadas no hay nada que elegir; "Editar empresa" todavía no tiene campos de redes en la app.
+  // Sin redes cargadas no hay nada que elegir (se cargan en "Editar empresa").
   if (options.length === 0) return null;
   const allSelected = options.every((key) => value.includes(key));
   // Siempre en el orden canónico, toque como se toque.
@@ -61,7 +61,7 @@ export function SocialMediaSelector({
     <View style={styles.field}>
       <SectionHeader
         icon={{ ios: 'link', android: 'link', web: 'link' }}
-        title="Canales y Redes Oficiales"
+        title="Redes Sociales"
         right={
           options.length >= 2 && (
             <Pressable
@@ -76,7 +76,7 @@ export function SocialMediaSelector({
         }
       />
       <ThemedText type="small" style={{ color: theme.textMuted }}>
-        Elegí qué redes de tu empresa se muestran en esta publicación. Los enlaces se toman siempre del perfil de empresa.
+        Elige qué redes sociales de tu empresa se muestran en esta publicación. Los enlaces siempre se toman del perfil de la empresa.
       </ThemedText>
       <View style={styles.chipsRow}>
         {options.map((key) => {
@@ -171,7 +171,7 @@ export function ImpactMetricsEditor({ control }: { control: Control<ImpactMetric
             control={control}
             name={`impactMetrics.${index}.caption`}
             label="Comentario corto / contexto"
-            placeholder="Ej. Consumo vs. estándar de industria"
+            placeholder="Ej. Consumo vs. estándar de la industria"
             maxLength={IMPACT_CAPTION_MAX}
             rules={{ maxLength: maxLen(IMPACT_CAPTION_MAX) }}
           />
