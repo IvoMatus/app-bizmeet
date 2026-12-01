@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuthToken } from '@/hooks/use-auth-token';
@@ -8,12 +8,17 @@ import { useAuthToken } from '@/hooks/use-auth-token';
 import { PLAN_LABEL } from '@/components/company/company-card';
 import { CompanyIcon } from '@/components/company/company-icons';
 import { DOCUMENT_TYPE_LABEL } from '@/components/company/kyb-documents-field';
+import { SocialGlyph } from '@/components/post/post-extras';
+import { SocialIcon } from '@/components/post/social-icons';
+import { SOCIAL_MEDIA_LABEL } from '@/components/post/social-media-data';
+import { StatusPill } from '@/components/profile/profile-primitives';
 import { RegisterHeader } from '@/components/register/register-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { fetchCompany, fetchPlans, type CompanyDetail, type CompanyDetailMiembro, type CompanyDocumentType, type PlanCatalogEntry } from '@/utils/api';
+import { fetchCompany, fetchPlans, SOCIAL_MEDIA_KEYS, type CompanyDetail, type CompanyDetailMiembro, type CompanyDocumentType, type PlanCatalogEntry } from '@/utils/api';
+import type { CompanyMemberView } from '@/utils/company-api';
 
 const TIPO_LABEL: Record<CompanyDetail['tipo'], string> = {
   CLUB: 'Club',
@@ -40,6 +45,47 @@ function DataRow({ label, value }: { label: string; value: string }) {
     <View style={styles.dataRow}>
       <ThemedText style={[styles.dataLabel, { color: theme.textMuted }]}>{label}</ThemedText>
       <ThemedText style={[styles.dataValue, { color: theme.textPrimary }]}>{value}</ThemedText>
+    </View>
+  );
+}
+
+/** Redes cargadas de la empresa: chips que abren la URL afuera. GET /companies/:id solo las manda a miembros. */
+function SocialMediaCard({ company }: { company: CompanyMemberView }) {
+  const theme = useTheme();
+  const redes = SOCIAL_MEDIA_KEYS.flatMap((key) => (company.socialMedia[key] ? [{ key, url: company.socialMedia[key] }] : []));
+  return (
+    <View style={[styles.card, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
+      <View style={styles.cardHeader}>
+        <ThemedText accessibilityRole="header" style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+          Redes sociales
+        </ThemedText>
+        <StatusPill label="Solo miembros" icon="lock" />
+      </View>
+      {redes.length === 0 ? (
+        <ThemedText type="small" style={{ color: theme.textMuted }}>
+          La empresa todavía no cargó sus redes sociales.
+        </ThemedText>
+      ) : (
+        <View style={styles.badgeRow}>
+          {redes.map(({ key, url }) => (
+            <Pressable
+              key={key}
+              accessibilityRole="link"
+              accessibilityLabel={`Abrir ${SOCIAL_MEDIA_LABEL[key]} de ${company.name}`}
+              onPress={() => Linking.openURL(url)}
+              style={({ pressed }) => [
+                styles.socialChip,
+                { backgroundColor: theme.accentSoft, borderColor: theme.border, opacity: pressed ? 0.85 : 1 },
+              ]}>
+              <SocialGlyph socialKey={key} size={16} />
+              <ThemedText type="smallBold" style={{ color: theme.accentText }}>
+                {SOCIAL_MEDIA_LABEL[key]}
+              </ThemedText>
+              <SocialIcon name="external-link" color={theme.accentText} width={12} height={12} />
+            </Pressable>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -98,6 +144,8 @@ export default function EmpresaDetalleScreen() {
                 </View>
               )}
             </View>
+
+            {company.esMiembro && <SocialMediaCard company={company as CompanyMemberView} />}
 
             {/* No miembro: sin plan, RFC, precio, cupos, aviso de pago ni documentos (GET /companies/:id público). */}
             {company.esMiembro && (
@@ -187,6 +235,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: Spacing.three,
     gap: Spacing.three,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  socialChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    minHeight: 44,
+    paddingHorizontal: Spacing.three,
+    borderRadius: 9999,
+    borderWidth: 1,
   },
   name: {
     fontSize: 20,

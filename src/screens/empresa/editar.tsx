@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch, type FieldErrors } from 'react-hook-form';
 
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useAuthToken } from '@/hooks/use-auth-token';
@@ -11,6 +11,8 @@ import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { useTheme } from '@/hooks/use-theme';
 
 import { GalleryGrid, HeaderSaveButton, LogoCard, TagListField } from '@/components/company/company-edit-sections';
+import { SocialGlyph } from '@/components/post/post-extras';
+import { SOCIAL_MEDIA_LABEL } from '@/components/post/social-media-data';
 import {
   DiscardButton,
   EditTopBar,
@@ -23,7 +25,7 @@ import { StatusPill } from '@/components/profile/profile-primitives';
 import { ThemedText } from '@/components/themed-text';
 import { showAlert } from '@/components/ui/app-alert';
 import { Spacing } from '@/constants/theme';
-import { fetchCompany } from '@/utils/api';
+import { fetchCompany, SOCIAL_MEDIA_KEYS, type SocialMediaKey } from '@/utils/api';
 import {
   addCompanyGalleryPhoto,
   removeCompanyGalleryPhoto,
@@ -41,6 +43,58 @@ const MAX_FOTOS = 5;
 const MAX_QUE_HACEMOS = 500;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PAIS_OPTIONS = [{ label: 'México', value: 'MX' }];
+const URL_RED_MAX = 300;
+
+/** Dominios de cada red, iguales a `urlDeRedValida` de api-bizmeet (company/domain/redes-sociales.ts);
+ * subdominios incluidos. `website` acepta cualquier host con punto. */
+const RED_DOMINIOS: Record<Exclude<SocialMediaKey, 'website'>, string[]> = {
+  linkedin: ['linkedin.com'],
+  instagram: ['instagram.com'],
+  facebook: ['facebook.com', 'fb.com'],
+  x: ['x.com', 'twitter.com'],
+  tiktok: ['tiktok.com'],
+  youtube: ['youtube.com', 'youtu.be'],
+};
+
+const RED_PLACEHOLDER: Record<SocialMediaKey, string> = {
+  linkedin: 'https://linkedin.com/company/tu-empresa',
+  instagram: 'https://instagram.com/tuempresa',
+  facebook: 'https://facebook.com/tuempresa',
+  x: 'https://x.com/tuempresa',
+  tiktok: 'https://tiktok.com/@tuempresa',
+  youtube: 'https://youtube.com/@tuempresa',
+  website: 'https://tuempresa.com',
+};
+
+/**
+ * Error de la URL de una red, o undefined si sirve (vacía = borrar la red, también sirve).
+ * ponytail: host por regex — el `URL` de RN no valida nada; el backend revalida con `new URL`.
+ */
+function socialUrlError(key: SocialMediaKey, value: string): string | undefined {
+  const url = value.trim();
+  if (url === '') return undefined;
+  const host = /^https:\/\/(?:[^@/]+@)?([^:/?#\s]+)/i.exec(url)?.[1].toLowerCase();
+  if (!host || !host.includes('.')) return 'Pega la URL completa, empezando con https://';
+  if (key === 'website') return undefined;
+  const dominios = RED_DOMINIOS[key];
+  if (dominios.some((d) => host === d || host.endsWith(`.${d}`))) return undefined;
+  return `Esa URL no es de ${SOCIAL_MEDIA_LABEL[key]} (${dominios.join(' o ')}).`;
+}
+
+if (__DEV__) {
+  const check = (got: string | undefined, ok: boolean) => {
+    if ((got === undefined) !== ok) console.error(`socialUrlError: "${got}"`);
+  };
+  check(socialUrlError('linkedin', 'https://www.linkedin.com/company/acme'), true);
+  check(socialUrlError('youtube', 'https://youtu.be/abc'), true);
+  check(socialUrlError('website', 'https://acme.mx'), true);
+  check(socialUrlError('instagram', ''), true);
+  check(socialUrlError('instagram', '@acme'), false);
+  check(socialUrlError('instagram', 'http://instagram.com/acme'), false);
+  check(socialUrlError('facebook', 'https://instagram.com/acme'), false);
+  check(socialUrlError('x', 'https://notx.com/acme'), false);
+  check(socialUrlError('website', 'https://localhost'), false);
+}
 
 type EditarEmpresaForm = {
   name: string;
@@ -53,6 +107,8 @@ type EditarEmpresaForm = {
   queHacemos: string;
   ofrecemos: string[];
   buscamos: string[];
+  /** '' = sin cargar. */
+  socialMedia: Record<SocialMediaKey, string>;
 };
 
 /** Opcionales que el backend vacía con null (un string vacío no pasa la validación de correo). */
@@ -70,13 +126,18 @@ function toForm(c: CompanyMemberView): EditarEmpresaForm {
     queHacemos: c.queHacemos ?? '',
     ofrecemos: c.ofrecemos ?? [],
     buscamos: c.buscamos ?? [],
+    socialMedia: Object.fromEntries(SOCIAL_MEDIA_KEYS.map((k) => [k, c.socialMedia[k] ?? ''])) as Record<SocialMediaKey, string>,
   };
 }
 
-/** El PATCH solo con lo que cambió respecto de lo último guardado; los opcionales vacíos van como null. */
+/** El PATCH solo con lo que cambió respecto de lo último guardado; los opcionales vacíos van como null.
+ * Redes: el backend las mezcla por red, así que van solo las cambiadas (vacía = null, la borra). */
 function buildPatch(original: EditarEmpresaForm, form: EditarEmpresaForm): UpdateCompanyInput {
   const patch: Record<string, unknown> = {};
+  const redes = SOCIAL_MEDIA_KEYS.filter((k) => form.socialMedia[k].trim() !== original.socialMedia[k]);
+  if (redes.length > 0) patch.socialMedia = Object.fromEntries(redes.map((k) => [k, form.socialMedia[k].trim() || null]));
   for (const key of Object.keys(form) as (keyof EditarEmpresaForm)[]) {
+    if (key === 'socialMedia') continue;
     const raw = form[key];
     const value = typeof raw === 'string' ? raw.trim() : raw;
     if (JSON.stringify(value) === JSON.stringify(original[key])) continue;
@@ -114,6 +175,7 @@ export default function EditarEmpresaScreen() {
   const queHacemos = useWatch({ control, name: 'queHacemos' }) ?? '';
   const ofrecemos = useWatch({ control, name: 'ofrecemos' }) ?? [];
   const buscamos = useWatch({ control, name: 'buscamos' }) ?? [];
+  const redesCargadas = Object.values(useWatch({ control, name: 'socialMedia' }) ?? {}).filter((v) => v.trim() !== '').length;
   const allowExit = useDiscardGuard(isDirty, { title: '¿Descartar modificaciones?' });
 
   const requireToken = useCallback(async () => {
@@ -140,8 +202,11 @@ export default function EditarEmpresaScreen() {
 
   useEffect(load, [load]);
 
-  // Todos los campos validables están arriba (Datos Principales): si algo falla, volver para verlo.
+  // Los campos validables están en Datos Principales (arriba) y en Redes sociales (al final):
+  // si algo falla, ir a donde está el error.
   const scrollToTop = () => scrollRef.current?.scrollTo({ y: 0, animated: true });
+  const scrollToErrors = (errors: FieldErrors<EditarEmpresaForm>) =>
+    Object.keys(errors).every((k) => k === 'socialMedia') ? scrollRef.current?.scrollToEnd({ animated: true }) : scrollToTop();
 
   async function onSubmit(form: EditarEmpresaForm) {
     if (!company) return;
@@ -170,7 +235,7 @@ export default function EditarEmpresaScreen() {
       setSaving(false);
     }
   }
-  const save = () => handleSubmit(onSubmit, scrollToTop)();
+  const save = () => handleSubmit(onSubmit, scrollToErrors)();
 
   /** Logo y galería se suben al momento (endpoints propios): no pasan por el PATCH ni por el guard. */
   async function pickImage(aspect?: [number, number]) {
@@ -469,6 +534,39 @@ export default function EditarEmpresaScreen() {
                 onAdd={addFoto}
                 onRemove={removeFoto}
               />
+            </FormSection>
+
+            <FormSection
+              squareIcon
+              icon={<SectionIcon name={{ ios: 'link', android: 'link', web: 'link' }} />}
+              title="Redes sociales"
+              subtitle="Solo las ven los miembros."
+              action={<StatusPill label={`${redesCargadas} / ${SOCIAL_MEDIA_KEYS.length} cargadas`} variant="accent" />}>
+              {SOCIAL_MEDIA_KEYS.map((key) => (
+                <Controller
+                  key={key}
+                  control={control}
+                  name={`socialMedia.${key}`}
+                  rules={{ validate: (v) => socialUrlError(key, v) ?? true }}
+                  render={({ field, fieldState }) => (
+                    <FormField
+                      label={SOCIAL_MEDIA_LABEL[key]}
+                      icon={<SocialGlyph socialKey={key} size={16} />}
+                      placeholder={RED_PLACEHOLDER[key]}
+                      keyboardType="url"
+                      textContentType="URL"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      clearButtonMode="while-editing"
+                      maxLength={URL_RED_MAX}
+                      value={field.value}
+                      onChangeText={field.onChange}
+                      onBlur={field.onBlur}
+                      error={fieldState.error?.message}
+                    />
+                  )}
+                />
+              ))}
             </FormSection>
           </ScrollView>
 

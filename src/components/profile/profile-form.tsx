@@ -188,7 +188,7 @@ export function FormField({
   badge?: ReactNode;
   editable?: boolean;
   prefix?: string;
-  icon?: ProfileIconName;
+  icon?: ProfileIconName | ReactElement;
 }) {
   const theme = useTheme();
 
@@ -218,7 +218,7 @@ export function FormField({
           </ThemedText>
         )}
         {/* Sin width/height: tamaño intrínseco del SVG (los de profile-icons no conservan proporción). */}
-        {icon && <ProfileIcon name={icon} color={theme.accent} />}
+        {typeof icon === 'string' ? <ProfileIcon name={icon} color={theme.accent} /> : icon}
         <ThemedTextInput
           value={value}
           onChangeText={onChangeText}

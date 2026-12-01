@@ -120,5 +120,7 @@ export type ProfileIconName = keyof typeof RAW;
 /** Recolorea todos los trazos/rellenos del SVG con el color del tema. */
 export function ProfileIcon({ name, color, width, height }: { name: ProfileIconName; color: string; width?: number; height?: number }) {
   const xml = RAW[name].replaceAll('currentColor', color);
-  return <SvgXml xml={xml} width={width} height={height} />;
+  // SvgXml pisa el width/height del SVG con sus props aunque sean undefined, y Svg sin tamaño cae a
+  // 100% (con preserveAspectRatio="none" se estira): sin tamaño hay que omitirlos, no pasar undefined.
+  return <SvgXml xml={xml} {...(width !== undefined && { width })} {...(height !== undefined && { height })} />;
 }

@@ -1,4 +1,4 @@
-import type { CompanyDetailMiembro } from '@/utils/api';
+import type { CompanyDetailMiembro, SocialMedia, SocialMediaKey } from '@/utils/api';
 
 // Llamadas de Editar Empresa, aparte de api.ts para no pisarse con quien edita ese archivo. Mismo
 // patrón que api.ts (fetch + Bearer de Clerk; el patch global de fetch que reporta el resultado de
@@ -19,6 +19,8 @@ export type CompanyMemberView = CompanyDetailMiembro & {
   direccionComercial: string | null;
   telefono: string | null;
   correo: string | null;
+  /** Todas las redes siempre presentes; null = no cargada. */
+  socialMedia: SocialMedia;
 };
 
 /** Body de PATCH /companies/:id: todo opcional; null vacía un opcional, [] vacía una lista. */
@@ -33,6 +35,8 @@ export type UpdateCompanyInput = Partial<{
   queHacemos: string | null;
   ofrecemos: string[];
   buscamos: string[];
+  /** Se mezcla por red: la que no viene no se toca; null la borra. */
+  socialMedia: Partial<Record<SocialMediaKey, string | null>>;
 }>;
 
 /** Error de la API con el status y los mensajes (el ValidationPipe manda `message` como string[]). */
