@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "348113814950",
+    "project_id": "bizainet",
+    "storage_bucket": "bizainet.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:348113814950:android:cec28f32b649e02822fb67",
+        "android_client_info": {
+          "package_name": "com.bizainet.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBcweGIxpZtLcrbD4orzqrfIyZLXEksnLE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
