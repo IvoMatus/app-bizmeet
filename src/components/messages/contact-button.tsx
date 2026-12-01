@@ -74,7 +74,8 @@ export function ContactButton({ post }: { post: PostView }) {
           requiereCupo: preview.requiereCupo ? '1' : '',
           saldo: preview.saldo === null ? '' : String(preview.saldo),
         };
-    router.push({ pathname: '/conversacion/[id]', params });
+    // withAnchor: la bandeja queda debajo aunque Mensajes no se haya abierto (si no, "atrás" volvía a Inicio).
+    router.push({ pathname: '/conversacion/[id]', params }, { withAnchor: true });
   }
 
   return (
