@@ -82,9 +82,9 @@ export function usePushNotifications() {
       if (data?.type !== 'message' || !data.conversationId || data.conversationId === openConversationId) return;
       // La conversación es de la empresa del destinatario: si no es la activa, sus mensajes no cargan.
       if (data.companyId) setActiveCompanyId(data.companyId);
-      // Vive solo en el Stack de Mensajes: igual que "Contactar", cambia a esa pestaña y la apila
-      // sobre la bandeja (anchor de (messages)).
-      router.push({ pathname: '/conversacion/[id]', params: { id: data.conversationId } });
+      // Vive solo en el Stack de Mensajes: igual que "Contactar", cambia a esa pestaña. `withAnchor`:
+      // la bandeja queda debajo aunque Mensajes no se haya abierto (en frío "atrás" iba a Inicio).
+      router.push({ pathname: '/conversacion/[id]', params: { id: data.conversationId } }, { withAnchor: true });
     }
     const last = Notifications.getLastNotificationResponse();
     if (last) open(last);
@@ -105,9 +105,11 @@ export function useSignOut() {
   const { signOut, userId } = useAuth();
   const getToken = useAuthToken();
   return useCallback(async () => {
+    // Sin limpiar registeredPushToken: el DELETE es idempotente y el próximo login lo pisa. Ponerlo
+    // en null acá mandaba `pushToken: null` — el React Compiler lee la variable del módulo en vez
+    // de la copia local (visto en el emulador: 400 del API).
     const pushToken = registeredPushToken;
     if (pushToken && userId) {
-      registeredPushToken = null;
       try {
         const token = await getToken();
         if (token) await unregisterPushToken(userId, pushToken, token);
