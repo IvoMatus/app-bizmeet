@@ -1,12 +1,15 @@
 import { router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { DirectoryCompanyCard, DirectoryCompanyCardSkeleton } from '@/components/network/directory-company-card';
+import { SuggestedCompanies } from '@/components/network/suggested-companies';
 import { ThemedText } from '@/components/themed-text';
 import { Eyebrow } from '@/components/ui/eyebrow';
 import { HighlightedTitle } from '@/components/ui/highlighted-title';
 import { SearchField } from '@/components/ui/search-field';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SkeletonGroup } from '@/components/ui/skeleton';
 import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
@@ -25,6 +28,7 @@ export default function RedScreen() {
   const { active } = useActiveCompany();
   const companyId = active?.company.id;
 
+  const [tab, setTab] = useState<'todas' | 'sugerencias'>('todas');
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [data, setData] = useState<DirectoryPage | null>(null);
@@ -138,55 +142,86 @@ export default function RedScreen() {
     </View>
   );
 
+  // Sin empresa activa o con perfil básico no hay sugerencias: se cae a «todas».
+  const showTabs = !!active && !basic;
+  const current = showTabs ? tab : 'todas';
+
   return (
     <View style={[styles.screen, { backgroundColor: theme.screenBackground }]}>
-      <FlatList
-        data={items}
-        keyExtractor={(company) => company.id}
-        contentContainerStyle={[styles.list, basic && styles.listBasic]}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        onEndReachedThreshold={0.4}
-        onEndReached={onEndReached}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={theme.accent}
-            colors={[theme.accent]}
-            progressBackgroundColor={theme.surface}
+      {showTabs && (
+        <View style={styles.tabs}>
+          <SegmentedControl
+            accessibilityLabel="Vista del directorio"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: 'todas', label: 'Todas las Empresas' },
+              {
+                value: 'sugerencias',
+                label: 'Sugerencias IA',
+                icon: (
+                  <SymbolView
+                    name={{ ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' }}
+                    size={16}
+                    tintColor={tab === 'sugerencias' ? theme.onButtonDark : theme.textMuted}
+                  />
+                ),
+              },
+            ]}
           />
-        }
-        ListHeaderComponent={header}
-        ListEmptyComponent={
-          loading ? (
-            <SkeletonGroup label="Cargando empresas" style={styles.skeletons}>
-              <DirectoryCompanyCardSkeleton />
-              <DirectoryCompanyCardSkeleton />
-              <DirectoryCompanyCardSkeleton />
-            </SkeletonGroup>
-          ) : (
-            errorView || (
-              <ThemedText style={[styles.message, { color: theme.textMuted }]}>
-                {query ? `No encontramos empresas para “${query}”.` : 'Todavía no hay empresas en tu red.'}
-              </ThemedText>
+        </View>
+      )}
+      {current === 'sugerencias' && active ? (
+        <SuggestedCompanies key={active.company.id} companyId={active.company.id} />
+      ) : (
+        <FlatList
+          data={items}
+          keyExtractor={(company) => company.id}
+          contentContainerStyle={[styles.list, basic && styles.listBasic]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          onEndReachedThreshold={0.4}
+          onEndReached={onEndReached}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={theme.accent}
+              colors={[theme.accent]}
+              progressBackgroundColor={theme.surface}
+            />
+          }
+          ListHeaderComponent={header}
+          ListEmptyComponent={
+            loading ? (
+              <SkeletonGroup label="Cargando empresas" style={styles.skeletons}>
+                <DirectoryCompanyCardSkeleton />
+                <DirectoryCompanyCardSkeleton />
+                <DirectoryCompanyCardSkeleton />
+              </SkeletonGroup>
+            ) : (
+              errorView || (
+                <ThemedText style={[styles.message, { color: theme.textMuted }]}>
+                  {query ? `No encontramos empresas para “${query}”.` : 'Todavía no hay empresas en tu red.'}
+                </ThemedText>
+              )
             )
-          )
-        }
-        ListFooterComponent={
-          loadingMore ? <ActivityIndicator color={theme.accent} style={styles.footerLoading} /> : items.length > 0 ? errorView : null
-        }
-        renderItem={({ item }) =>
-          basic ? (
-            // Perfil básico: solo el nombre, sin card ni acceso a la ficha.
-            <View style={[styles.basicRow, { backgroundColor: theme.surfaceInset }]}>
-              <ThemedText style={{ color: theme.textPrimary }}>{item.name}</ThemedText>
-            </View>
-          ) : (
-            <DirectoryCompanyCard company={item as CompanyPublicView} />
-          )
-        }
-      />
+          }
+          ListFooterComponent={
+            loadingMore ? <ActivityIndicator color={theme.accent} style={styles.footerLoading} /> : items.length > 0 ? errorView : null
+          }
+          renderItem={({ item }) =>
+            basic ? (
+              // Perfil básico: solo el nombre, sin card ni acceso a la ficha.
+              <View style={[styles.basicRow, { backgroundColor: theme.surfaceInset }]}>
+                <ThemedText style={{ color: theme.textPrimary }}>{item.name}</ThemedText>
+              </View>
+            ) : (
+              <DirectoryCompanyCard company={item as CompanyPublicView} />
+            )
+          }
+        />
+      )}
     </View>
   );
 }
@@ -194,6 +229,10 @@ export default function RedScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  tabs: {
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.three,
   },
   list: {
     padding: Spacing.three,
