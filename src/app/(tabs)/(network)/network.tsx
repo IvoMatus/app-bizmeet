@@ -16,6 +16,8 @@ import { fetchCompanies, type CompanyPublicView, type DirectoryName, type Direct
 
 const PAGE_SIZE = 20;
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 /** Pestaña Red: Directorio de Empresas (Figma 2072:1055 / 2072:730), paginado como el muro. */
 export default function RedScreen() {
   const theme = useTheme();
@@ -26,6 +28,8 @@ export default function RedScreen() {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [data, setData] = useState<DirectoryPage | null>(null);
+  // Total de la red sin filtro: el header no cambia mientras hay una búsqueda.
+  const [networkTotal, setNetworkTotal] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -59,6 +63,7 @@ export default function RedScreen() {
             prev && page > 1 && prev.vista === next.vista ? ({ ...next, items: [...prev.items, ...next.items] } as DirectoryPage) : next
           );
           setError(null);
+          if (!query) setNetworkTotal(next.totalItems);
         })
         // Si falla con datos (más páginas o pull-to-refresh) la lista se queda: solo se ve el error.
         .catch((e: Error) => request === lastRequest.current && setError(e.message))
@@ -101,7 +106,7 @@ export default function RedScreen() {
       <Eyebrow label="RED FEDERADA B2B" color={theme.accentText} />
       <HighlightedTitle text="Directorio de Empresas" highlight="Empresas" type="h1" />
       <ThemedText type="small" style={{ color: theme.textMuted }}>
-        Red Corporativa B2B{data ? ` • ${data.totalItems} organizaciones` : ''}
+        Red Corporativa B2B{networkTotal !== null ? ` • ${plural(networkTotal, 'organización', 'organizaciones')}` : ''}
       </ThemedText>
       {basic && (
         <View style={[styles.notice, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
@@ -127,7 +132,7 @@ export default function RedScreen() {
       <SearchField value={search} onChangeText={setSearch} placeholder="Buscar empresa por nombre..." />
       {data && (
         <ThemedText style={[styles.counter, { color: theme.textMuted }]}>
-          Mostrando {items.length} de {data.totalItems} empresas
+          Mostrando {items.length} de {plural(data.totalItems, 'empresa', 'empresas')}
         </ThemedText>
       )}
     </View>

@@ -146,9 +146,11 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1.5,
   },
+  // Angosto para dejarle ancho al nombre y cargo de la fila del equipo.
   compact: {
     minHeight: 36,
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: Spacing.two,
+    gap: Spacing.one,
   },
   compactNotice: {
     flexBasis: '100%',

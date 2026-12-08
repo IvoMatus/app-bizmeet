@@ -460,12 +460,15 @@ export async function fetchPlans(token: string): Promise<PlanCatalogEntry[]> {
  * (define el alcance); sin ella la API responde como perfil básico. 404 = fuera de alcance,
  * bloqueada o inexistente.
  */
+/** Mensaje del 404 de `fetchCompany`: la pantalla lo usa para no ofrecer "reintentar". */
+export const COMPANY_NOT_AVAILABLE = 'Empresa no disponible.';
+
 export async function fetchCompany(id: string, token: string, companyId: string | undefined): Promise<CompanyDetail> {
   const qs = companyId ? `?companyId=${companyId}` : '';
   const response = await fetch(`${API_URL}/companies/${id}${qs}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (response.status === 404) throw new Error('Empresa no disponible.');
+  if (response.status === 404) throw new Error(COMPANY_NOT_AVAILABLE);
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     throw new Error(body?.message ?? `No se pudo cargar la empresa (${response.status}).`);

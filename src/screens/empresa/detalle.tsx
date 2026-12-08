@@ -24,6 +24,7 @@ import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  COMPANY_NOT_AVAILABLE,
   fetchCompany,
   fetchCompanyPeople,
   fetchPlans,
@@ -51,6 +52,9 @@ const FORMA_JURIDICA_LABEL: Record<NonNullable<CompanyDetailMiembro['formaJuridi
   JURIDICA: 'Jurídica',
   NATURAL: 'Natural',
 };
+
+/** No miembro con plan: trae la vista pública (el perfil básico solo recibe id y nombre). */
+const isPublicView = (company: CompanyDetail): company is CompanyDetailPublica => !company.esMiembro && 'industry' in company;
 
 function Badge({ label, bg, fg }: { label: string; bg: string; fg: string }) {
   return (
@@ -186,11 +190,11 @@ function TeamSection({ company, viewerCompanyId }: SectionProps) {
           <View key={persona.userId} style={[styles.personRow, { backgroundColor: theme.surfaceInset }]}>
             <AvatarSlot uri={null} size={48} icon="person" />
             <View style={styles.personText}>
-              <ThemedText type="smallBold" numberOfLines={1} style={{ color: theme.textPrimary }}>
+              <ThemedText type="smallBold" numberOfLines={2} style={{ color: theme.textPrimary }}>
                 {persona.nombre ?? 'Miembro del equipo'}
               </ThemedText>
               {persona.cargo && (
-                <ThemedText numberOfLines={1} style={[styles.caption, { color: theme.accentText }]}>
+                <ThemedText numberOfLines={2} style={[styles.caption, { color: theme.accentText }]}>
                   {persona.cargo}
                 </ThemedText>
               )}
@@ -305,9 +309,10 @@ export default function EmpresaDetalleScreen() {
   // La API define el alcance con la empresa activa de quien mira: se espera a que cargue.
   const { active } = useActiveCompany();
   const viewerCompanyId = active?.company.id;
-  const [company, setCompany] = useState<CompanyDetail | null>(null);
+  const [loaded, setLoaded] = useState<CompanyDetail | null>(null);
   const [plans, setPlans] = useState<PlanCatalogEntry[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Atado al id: un deep link a otra empresa no muestra el error ni los datos de la anterior.
+  const [failure, setFailure] = useState<{ id: string; message: string } | null>(null);
 
   const load = useCallback(() => {
     if (active === undefined) return;
@@ -315,15 +320,20 @@ export default function EmpresaDetalleScreen() {
       .then(async (token) => {
         if (!token) throw new Error('No se pudo obtener la sesión.');
         const [company, plans] = await Promise.all([fetchCompany(id, token, viewerCompanyId), fetchPlans(token)]);
-        setCompany(company);
+        setLoaded(company);
         setPlans(plans);
-        setError(null);
+        setFailure(null);
       })
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => setFailure({ id, message: e.message }));
   }, [getToken, id, active, viewerCompanyId]);
 
   // Al volver de Editar Empresa (o Cambiar plan) se ve lo recién guardado.
   useFocusEffect(load);
+
+  // Con error se muestra solo el error (p. ej. un refetch que da 404 porque la empresa quedó bloqueada).
+  const error = failure?.id === id ? failure.message : null;
+  const company = !error && loaded?.id === id ? loaded : null;
+  const notFound = error === COMPANY_NOT_AVAILABLE;
 
   const breadcrumb = !company ? 'Empresas' : company.esMiembro ? `Empresas / ${company.name}` : `Directorio / ${company.name}`;
 
@@ -332,20 +342,26 @@ export default function EmpresaDetalleScreen() {
       <SafeAreaView style={styles.flex}>
         <RegisterHeader title={breadcrumb} onBack={() => router.back()} />
 
-        {error && (
-          <Pressable onPress={load}>
-            <ThemedText style={{ color: theme.textMuted, textAlign: 'center' }}>{error} Toca para reintentar.</ThemedText>
-          </Pressable>
-        )}
+        {/* 404 (fuera de alcance, bloqueada o inexistente): reintentar no cambia nada, solo el mensaje. */}
+        {error &&
+          (notFound ? (
+            <ThemedText accessibilityRole="alert" style={{ color: theme.textMuted, textAlign: 'center' }}>
+              {error}
+            </ThemedText>
+          ) : (
+            <Pressable onPress={load} accessibilityRole="button" accessibilityLabel={`${error} Reintentar`}>
+              <ThemedText style={{ color: theme.textMuted, textAlign: 'center' }}>{error} Toca para reintentar.</ThemedText>
+            </Pressable>
+          ))}
 
         {!company && !error && <ActivityIndicator color={theme.accent} style={styles.loading} />}
 
-        {company && !company.esMiembro && viewerCompanyId && 'industry' in company && (
+        {company && isPublicView(company) && viewerCompanyId && (
           <PublicCompanyDetail company={company} viewerCompanyId={viewerCompanyId} />
         )}
 
         {/* Perfil básico (sin empresa activa o con el pago pendiente): la API solo manda el nombre. */}
-        {company && !company.esMiembro && !(viewerCompanyId && 'industry' in company) && (
+        {company && !company.esMiembro && !(viewerCompanyId && isPublicView(company)) && (
           <ScrollView contentContainerStyle={[styles.content, styles.publicContent]}>
             <View style={[styles.card, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
               <AvatarSlot uri={null} size={64} radius={12} icon="company" />
