@@ -21,7 +21,7 @@ export function useStatusPalette(variant: StatusVariant) {
   }[variant];
 }
 
-/** Pill de estado: "SOCIO ACTIVO", "IA Verified", "Verificado", "WhatsApp". `style`/`labelStyle`
+/** Pill de estado: "SOCIO ACTIVO", "IA Verified", "Verificado". `style`/`labelStyle`
  * opcionales para ajustar tamaño y padding (p.ej. chip de rubro del muro) sin tocar el default. */
 export function StatusPill({
   label,

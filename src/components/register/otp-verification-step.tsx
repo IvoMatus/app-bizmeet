@@ -48,7 +48,7 @@ export function OtpVerificationStep({
   footer,
 }: OtpVerificationStepProps) {
   const theme = useTheme();
-  const [otp, setOtp] = useState<string[]>(['', '', '', '']);
+  const [otp, setOtp] = useState<string[]>(() => Array(6).fill(''));
   const headingRef = useAccessibilityFocusOnMount();
 
   return (

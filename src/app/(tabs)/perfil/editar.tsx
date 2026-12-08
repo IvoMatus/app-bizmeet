@@ -270,7 +270,6 @@ export default function EditarPerfilScreen() {
               keyboardType="phone-pad"
               value={form.phone}
               onChangeText={set('phone')}
-              badge={<StatusPill label="WhatsApp OK" variant="success" />}
             />
             <CurpField value={form.curp} badgeLabel="Validado biometría" />
             <ThemedText style={[styles.hint, { color: theme.textMuted }]}>Certificado emitido por RENAPO / BizAInet · Identity Ledger</ThemedText>
