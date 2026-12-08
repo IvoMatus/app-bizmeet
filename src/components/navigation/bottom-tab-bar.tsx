@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AvatarSlot } from '@/components/messages/conversation-avatar';
 import { ProfileIcon, type ProfileIconName } from '@/components/profile/profile-icons';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { useActiveCompany } from '@/hooks/use-active-company';
 import { confirmExitIfNeeded } from '@/hooks/use-discard-guard';
 import { useProfileAvatar } from '@/hooks/use-profile-avatar';
 import { useTheme } from '@/hooks/use-theme';
@@ -23,14 +25,15 @@ const BOTTOM_NAV_ITEMS: NavItem[] = [
   { key: 'perfil', label: 'Perfil' },
 ];
 
-type BottomTabBarProps = Pick<TabsBarProps, 'state' | 'navigation'> & {
-  companyLogo: number;
-};
+type BottomTabBarProps = Pick<TabsBarProps, 'state' | 'navigation'>;
 
-/** Barra inferior compartida de 6 destinos. "Empresa" usa el logo y "Perfil" el avatar. */
-export function BottomTabBar({ state, navigation, companyLogo }: BottomTabBarProps) {
+/** Barra inferior compartida de 6 destinos. "Empresa" usa el logo de la empresa activa y "Perfil" el avatar. */
+export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   const theme = useTheme();
   const avatar = useProfileAvatar();
+  // Sale del provider compartido: editar empresa llama `reload()` tras subir el logo y el
+  // selector de empresa cambia `active`, así que la barra se actualiza sola en ambos casos.
+  const companyLogo = useActiveCompany().active?.company.logoUrl;
   // Equivalente a `tabBarHideOnKeyboard` (no aplica con `tabBar` custom): con el
   // KeyboardAvoidingView del root `_layout.tsx` la barra subiría sobre el teclado, con su inset
   // inferior, y le comería alto al formulario.
@@ -82,7 +85,7 @@ export function BottomTabBar({ state, navigation, companyLogo }: BottomTabBarPro
               style={styles.item}>
               {item.key === '(company)' ? (
                 <View style={[styles.circle, { backgroundColor: theme.buttonDark }]}>
-                  <Image source={companyLogo} style={styles.companyLogo} contentFit="cover" />
+                  <AvatarSlot uri={companyLogo} size={30} icon="company" />
                   <View style={[styles.badge, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]} />
                 </View>
               ) : item.key === 'perfil' ? (
@@ -131,11 +134,6 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  companyLogo: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
   },
   badge: {
     position: 'absolute',

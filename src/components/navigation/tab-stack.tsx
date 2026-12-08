@@ -5,7 +5,6 @@ import { CompanySwitcherSheet } from '@/components/company/company-switcher-shee
 import { PendingPaymentBanner } from '@/components/company/pending-payment-banner';
 import { useUnreadNotifications } from '@/components/notifications/unread-notifications';
 import { ProfileTopBar } from '@/components/profile/profile-chrome';
-import { MOCK_PROFILE } from '@/components/profile/profile-data';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useProfileAvatar } from '@/hooks/use-profile-avatar';
 
@@ -25,7 +24,6 @@ export function TabHeader({ title }: { title?: string }) {
     <>
       <ProfileTopBar
         avatar={avatar}
-        companyLogo={MOCK_PROFILE.companyLogoUri}
         hasUnread={unread > 0}
         subtitle={title}
         onPressSubtitle={companies && companies.length > 0 ? () => setSwitcherOpen(true) : undefined}

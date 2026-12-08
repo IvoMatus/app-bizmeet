@@ -48,7 +48,6 @@ export type ProfileData = {
   /** Identificación oficial (tarjeta KYC); no viene si todavía no la subió. */
   documentoIdentidad?: DocumentoIdentidad;
   avatarUri: ImageSourcePropType;
-  companyLogoUri: number;
 };
 
 /**
@@ -81,7 +80,6 @@ export function buildProfileData(api: UserProfileView, clerk: { email?: string; 
     email: clerk.email ?? NO_DATA,
     documentoIdentidad: api.documentoIdentidad,
     avatarUri: { uri: api.fotoPerfilUrl ?? clerk.imageUrl },
-    companyLogoUri: MOCK_PROFILE.companyLogoUri,
   };
 }
 
@@ -121,9 +119,7 @@ export function buildEditProfileForm(api: UserProfileView, email: string): EditP
   };
 }
 
-/** Chrome compartido sin fuente propia todavía: logo de la empresa activa. Ver app-tabs.tsx, tab-stack.tsx y
- * perfil/_layout.tsx. */
+/** Avatar de respaldo mientras llega (o si falla) la foto real. Ver use-profile-avatar.tsx. */
 export const MOCK_PROFILE = {
   avatarUri: require('../../../assets/figma/perfil/shared/avatar-alejandro.jpg') as ImageSourcePropType,
-  companyLogoUri: require('../../../assets/figma/perfil/shared/empresa-activa-logo.jpg') as number,
 };

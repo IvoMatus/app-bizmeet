@@ -15,7 +15,6 @@ import { withStableCacheKey } from '@/utils/image';
 
 type ProfileChromeProps = {
   avatar: ImageSourcePropType;
-  companyLogo: number;
   hasUnread: boolean;
   /** Subtítulo bajo "BizAInet" (p. ej. "Mi Perfil", "Mis Empresas"). */
   subtitle?: string;

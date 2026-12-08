@@ -311,6 +311,8 @@ export type CompanyView = {
   formaJuridica: 'JURIDICA' | 'NATURAL' | null;
   plan: CompanyPlanCode;
   verified: boolean;
+  /** URL firmada (vence a los 15 min); null si no subió logo. */
+  logoUrl: string | null;
   estado: 'ACTIVA' | 'PENDIENTE_PAGO' | 'BLOQUEADA';
   /** Todas las redes siempre presentes; null = no cargada. */
   socialMedia: SocialMedia;

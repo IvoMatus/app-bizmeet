@@ -2,7 +2,6 @@ import { Tabs } from 'expo-router';
 
 import { BottomTabBar } from '@/components/navigation/bottom-tab-bar';
 import { TabHeader } from '@/components/navigation/tab-stack';
-import { MOCK_PROFILE } from '@/components/profile/profile-data';
 import { ProfileAvatarProvider } from '@/hooks/use-profile-avatar';
 import { usePushNotifications } from '@/hooks/use-push-notifications';
 
@@ -18,13 +17,7 @@ export default function AppTabs() {
         // propio ((home), (company), (network), (messages), (benefits), perfil) lo ponen en su pantalla raíz (ver
         // tab-stack.tsx y perfil/_layout.tsx): así sus hijas, con header propio, no lo heredan.
         screenOptions={{ header: ({ options }) => <TabHeader title={options.title} /> }}
-        tabBar={({ state, navigation }) => (
-          <BottomTabBar
-            state={state}
-            navigation={navigation}
-            companyLogo={MOCK_PROFILE.companyLogoUri}
-          />
-        )}>
+        tabBar={({ state, navigation }) => <BottomTabBar state={state} navigation={navigation} />}>
         <Tabs.Screen name="(home)" options={{ headerShown: false }} />
         <Tabs.Screen name="(company)" options={{ headerShown: false }} />
         <Tabs.Screen name="(network)" options={{ headerShown: false }} />
