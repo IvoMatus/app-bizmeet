@@ -52,7 +52,7 @@ export default function EquipoScreen() {
       .then(async (token) => {
         if (!token) throw new Error('No se pudo obtener la sesión.');
         const [company, miembros, invitaciones] = await Promise.all([
-          fetchCompany(companyId, token),
+          fetchCompany(companyId, token, companyId),
           fetchCompanyMembers(companyId, token),
           fetchCompanyInvitations(companyId, token),
         ]);

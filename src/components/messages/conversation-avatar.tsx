@@ -5,10 +5,21 @@ import { StyleSheet, View } from 'react-native';
 import { useTheme } from '@/hooks/use-theme';
 import { withStableCacheKey } from '@/utils/image';
 
-/** Imagen redonda o, sin URL, el ícono en `surfaceInset` (también el avatar de 28 de las burbujas). */
-export function AvatarSlot({ uri, size, icon }: { uri: string | null | undefined; size: number; icon: 'company' | 'person' }) {
+/** Imagen redonda o, sin URL, el ícono en `surfaceInset` (también el avatar de 28 de las burbujas).
+ * `radius` para el logo cuadrado del directorio y la ficha de empresa. */
+export function AvatarSlot({
+  uri,
+  size,
+  icon,
+  radius = size / 2,
+}: {
+  uri: string | null | undefined;
+  size: number;
+  icon: 'company' | 'person';
+  radius?: number;
+}) {
   const theme = useTheme();
-  const shape = { width: size, height: size, borderRadius: size / 2 };
+  const shape = { width: size, height: size, borderRadius: radius };
   if (uri) return <Image source={withStableCacheKey({ uri })} style={[shape, { backgroundColor: theme.surfaceInset }]} contentFit="cover" />;
   return (
     <View style={[shape, styles.fallback, { backgroundColor: theme.surfaceInset }]}>

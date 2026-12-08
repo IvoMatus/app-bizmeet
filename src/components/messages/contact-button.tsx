@@ -4,31 +4,41 @@ import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { ConversationParams } from '@/components/messages/messages-data';
+import { personaLine, type ConversationParams } from '@/components/messages/messages-data';
 import { PlanNotice } from '@/components/messages/quota-card';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useAuthToken } from '@/hooks/use-auth-token';
 import { useTheme } from '@/hooks/use-theme';
-import { previewConversation, type PostView, type PreviewConversation } from '@/utils/api';
+import { previewConversation, type PreviewConversation } from '@/utils/api';
 
 const NO_QUOTA = 'Sin cupos de conversación este mes.';
 
+type ContactButtonProps = {
+  destinatario: { userId: string; companyId: string };
+  /** Cabecera de la conversación nueva: todavía no hay GET de mensajes que la traiga. */
+  empresa: { name: string; verified: boolean };
+  persona: { nombre: string | null; cargo?: string | null; fotoUrl?: string | null };
+  /** Botón chico dentro de la fila de una persona (Equipo de la ficha de empresa). */
+  compact?: boolean;
+};
+
 /**
- * "Contactar" al autor de una publicación (sin diseño en Figma). Oculto si el post es de la
- * empresa activa, del propio usuario o de una empresa que ya no existe (`empresa` null). Se habilita según GET /conversations/preview (no según
- * `derechos`: con saldo 0 igual se puede contactar a la 2ª/3ª persona de una empresa ya pagada);
- * se vuelve a pedir al tomar foco, así al volver de iniciarla abre la existente.
+ * "Contactar" a una persona de otra empresa (autor de una publicación, equipo de la ficha; sin
+ * diseño en Figma). Oculto sin empresa activa, si el destino es la empresa activa o el propio
+ * usuario. Se habilita según GET /conversations/preview (no según `derechos`: con saldo 0 igual se
+ * puede contactar a la 2ª/3ª persona de una empresa ya pagada); se vuelve a pedir al tomar foco,
+ * así al volver de iniciarla abre la existente.
  */
-export function ContactButton({ post }: { post: PostView }) {
+export function ContactButton({ destinatario, empresa, persona, compact = false }: ContactButtonProps) {
   const theme = useTheme();
   const getToken = useAuthToken();
   const { userId } = useAuth();
   const { active, context } = useActiveCompany();
   const companyId = active?.company.id;
-  const empresa = post.empresa;
-  const hidden = !companyId || !empresa || post.companyId === companyId || post.autor.userId === userId;
+  const { userId: destUserId, companyId: destCompanyId } = destinatario;
+  const hidden = !companyId || destCompanyId === companyId || destUserId === userId;
   const [preview, setPreview] = useState<PreviewConversation | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,7 +49,7 @@ export function ContactButton({ post }: { post: PostView }) {
       getToken()
         .then((token) => {
           if (!token) throw new Error('No se pudo obtener la sesión.');
-          return previewConversation(companyId, { userId: post.autor.userId, companyId: post.companyId }, token);
+          return previewConversation(companyId, { userId: destUserId, companyId: destCompanyId }, token);
         })
         .then((next) => {
           if (cancelled) return;
@@ -50,7 +60,7 @@ export function ContactButton({ post }: { post: PostView }) {
       return () => {
         cancelled = true;
       };
-    }, [hidden, companyId, post.autor.userId, post.companyId, getToken])
+    }, [hidden, companyId, destUserId, destCompanyId, getToken])
   );
 
   if (hidden) return null;
@@ -59,18 +69,17 @@ export function ContactButton({ post }: { post: PostView }) {
   const noQuota = !!preview && !preview.puedeIniciar;
 
   function onPress() {
-    if (!preview || !empresa) return;
+    if (!preview) return;
     const params: ConversationParams = preview.conversationId
       ? { id: preview.conversationId }
       : {
           id: 'nueva',
-          // Cabecera de la conversación nueva: todavía no hay GET de mensajes que la traiga.
           empresa: empresa.name,
           verificada: empresa.verified ? '1' : '',
-          persona: post.autor.nombre ?? '',
-          foto: post.autor.fotoUrl ?? '',
-          destUserId: post.autor.userId,
-          destCompanyId: post.companyId,
+          persona: personaLine(persona.nombre, persona.cargo),
+          foto: persona.fotoUrl ?? '',
+          destUserId,
+          destCompanyId,
           requiereCupo: preview.requiereCupo ? '1' : '',
           saldo: preview.saldo === null ? '' : String(preview.saldo),
         };
@@ -78,28 +87,48 @@ export function ContactButton({ post }: { post: PostView }) {
     router.push({ pathname: '/conversacion/[id]', params }, { withAnchor: true });
   }
 
+  const button = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={compact && persona.nombre ? `Contactar a ${persona.nombre} de ${empresa.name}` : `Contactar a ${empresa.name}`}
+      accessibilityHint={error ?? (noQuota ? NO_QUOTA : undefined)}
+      accessibilityState={{ disabled: !enabled, busy: !preview && !error }}
+      disabled={!enabled}
+      // compact: 36 visibles + 4 por lado = 44 de área táctil.
+      hitSlop={compact ? Spacing.one : Spacing.half}
+      onPress={onPress}
+      style={[styles.button, compact && styles.compact, { borderColor: theme.accentText, opacity: enabled ? 1 : 0.5 }]}>
+      <SymbolView
+        tintColor={theme.accentText}
+        name={{ ios: 'bubble.left', android: 'chat_bubble_outline', web: 'chat_bubble' }}
+        size={compact ? 16 : 18}
+      />
+      <ThemedText type="smallBold" style={{ color: theme.accentText }}>
+        Contactar
+      </ThemedText>
+    </Pressable>
+  );
+  const notice = error ? (
+    // Error del preview: plan sin el derecho (403) → CTA de plan; destinatario no recibe (403) / fuera de red (404) → solo el mensaje.
+    <PlanNotice message={error} planCta={context?.derechos['start-conversation']?.motivo === 'PLAN'} />
+  ) : noQuota ? (
+    <PlanNotice message={NO_QUOTA} planCta />
+  ) : null;
+
+  // compact: va dentro de la fila de la persona (con `flexWrap: 'wrap'`); el aviso ocupa el 100%
+  // y cae debajo de la fila (ver PersonRow en screens/empresa/detalle.tsx).
+  if (compact) {
+    return (
+      <>
+        {button}
+        {notice && <View style={styles.compactNotice}>{notice}</View>}
+      </>
+    );
+  }
   return (
     <View style={styles.container}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Contactar a ${empresa.name}`}
-        accessibilityHint={error ?? (noQuota ? NO_QUOTA : undefined)}
-        accessibilityState={{ disabled: !enabled, busy: !preview && !error }}
-        disabled={!enabled}
-        hitSlop={Spacing.half}
-        onPress={onPress}
-        style={[styles.button, { borderColor: theme.accentText, opacity: enabled ? 1 : 0.5 }]}>
-        <SymbolView tintColor={theme.accentText} name={{ ios: 'bubble.left', android: 'chat_bubble_outline', web: 'chat_bubble' }} size={18} />
-        <ThemedText type="smallBold" style={{ color: theme.accentText }}>
-          Contactar
-        </ThemedText>
-      </Pressable>
-      {error ? (
-        // Error del preview: plan sin el derecho (403) → CTA de plan; destinatario no recibe (403) / fuera de red (404) → solo el mensaje.
-        <PlanNotice message={error} planCta={context?.derechos['start-conversation']?.motivo === 'PLAN'} />
-      ) : noQuota ? (
-        <PlanNotice message={NO_QUOTA} planCta />
-      ) : null}
+      {button}
+      {notice}
     </View>
   );
 }
@@ -116,5 +145,12 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: 8,
     borderWidth: 1.5,
+  },
+  compact: {
+    minHeight: 36,
+    paddingHorizontal: Spacing.three,
+  },
+  compactNotice: {
+    flexBasis: '100%',
   },
 });

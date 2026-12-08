@@ -186,7 +186,7 @@ export default function EditarEmpresaScreen() {
 
   const load = useCallback(() => {
     requireToken()
-      .then((token) => fetchCompany(companyId, token))
+      .then((token) => fetchCompany(companyId, token, companyId))
       .then((c) => {
         // El backend igual responde 403 al PATCH si no es admin; acá se evita mostrar un form inútil.
         if (!c.esMiembro || c.rol !== 'ADMINISTRADOR') {

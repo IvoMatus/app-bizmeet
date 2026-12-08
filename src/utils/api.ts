@@ -1,5 +1,6 @@
 import { reportAuthOutcome } from '@/hooks/use-auth-token';
 import { bootLog, bootTimer } from '@/utils/boot-log';
+import type { GalleryPhoto } from '@/utils/company-api';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -331,15 +332,79 @@ export type MyCompany = { company: CompanyView; rol: 'ADMINISTRADOR' | 'INVITADO
 
 export type CompanyDocument = { tipo: string };
 
-/** GET /companies/:id para quien NO es miembro: solo campos públicos (el plan de otras empresas no se ve). */
-export type CompanyDetailPublica = {
+/** Vista pública de una empresa (GET /companies con plan, y GET /companies/:id para no miembros con plan). */
+export type CompanyPublicView = {
   id: string;
   name: string;
   industry: string;
   tipo: 'CLUB' | 'CLIENTE' | 'PARTNER';
   verified: boolean;
-  esMiembro: false;
+  logoUrl: string | null;
+  queHacemos: string | null;
+  ofrecemos: string[];
+  buscamos: string[];
+  galeria: GalleryPhoto[];
 };
+
+/** GET /companies/:id para quien NO es miembro: solo campos públicos (el plan de otras empresas no se ve). */
+export type CompanyDetailPublica = CompanyPublicView & { esMiembro: false };
+
+/** GET /companies/:id para un no miembro con perfil básico (sin empresa activa o PENDIENTE_PAGO). */
+export type CompanyDetailSoloNombre = { id: string; name: string; esMiembro: false };
+
+/** Empresa del directorio en perfil básico (`vista: 'SOLO_NOMBRES'`). */
+export type DirectoryName = { id: string; name: string };
+
+type Paginated<T> = { items: T[]; totalItems: number; totalPages: number; page: number };
+
+/** GET /companies: el perfil básico solo ve nombres. Decidir por `vista`, no por el plan del contexto. */
+export type DirectoryPage =
+  | ({ vista: 'COMPLETA' } & Paginated<CompanyPublicView>)
+  | ({ vista: 'SOLO_NOMBRES' } & Paginated<DirectoryName>);
+
+export type DirectoryParams = {
+  /** Empresa activa: define el alcance. Sin ella, el directorio de perfil básico. */
+  companyId?: string;
+  page?: number;
+  /** Máximo 50 (API). */
+  limit?: number;
+  /** Búsqueda por nombre (sin distinguir mayúsculas ni acentos). Vacío no se manda. */
+  q?: string;
+  tipo?: CompanyPublicView['tipo'];
+  verified?: boolean;
+};
+
+/** GET /companies — directorio paginado y ordenado por nombre (pestaña Red). */
+export async function fetchCompanies(params: DirectoryParams, token: string): Promise<DirectoryPage> {
+  const qs = new URLSearchParams({ page: String(params.page ?? 1), limit: String(params.limit ?? 20) });
+  if (params.companyId) qs.set('companyId', params.companyId);
+  if (params.q?.trim()) qs.set('q', params.q.trim());
+  if (params.tipo) qs.set('tipo', params.tipo);
+  if (params.verified !== undefined) qs.set('verified', String(params.verified));
+  const response = await fetch(`${API_URL}/companies?${qs}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message ?? `No se pudo cargar el directorio (${response.status}).`);
+  }
+  return response.json();
+}
+
+/** Persona del equipo de una empresa ajena (GET /companies/:id/people). */
+export type CompanyPerson = { userId: string; nombre: string | null; cargo: string | null };
+
+/** GET /companies/:id/people — equipo visible de la empresa. 403 para perfil básico: no pedirlo ahí. */
+export async function fetchCompanyPeople(id: string, companyId: string, token: string): Promise<CompanyPerson[]> {
+  const response = await fetch(`${API_URL}/companies/${id}/people?companyId=${companyId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message ?? `No se pudo cargar el equipo (${response.status}).`);
+  }
+  return response.json();
+}
 
 /** GET /companies/:id para un miembro activo: datos fiscales, documentos y permisos. Para
  * precio/cupos del plan, cruzar `plan` contra el catálogo de `fetchPlans`. */
@@ -354,8 +419,9 @@ export type CompanyDetailMiembro = Omit<CompanyDetailPublica, 'esMiembro'> & {
   documentos: CompanyDocument[];
 };
 
-/** Empresa tal como la devuelve api-bizmeet (GET /companies/:id), discriminada por `esMiembro`. */
-export type CompanyDetail = CompanyDetailPublica | CompanyDetailMiembro;
+/** Empresa tal como la devuelve api-bizmeet (GET /companies/:id), discriminada por `esMiembro`
+ * (y, entre no miembros, por si trae la vista pública: `'industry' in company`). */
+export type CompanyDetail = CompanyDetailPublica | CompanyDetailSoloNombre | CompanyDetailMiembro;
 
 /** Catálogo de un plan pagado (GET /plans, `billing.controller.ts`). Precio en USD; `cupos` son
  * los límites mensuales reales del motor de permisos (`plan-catalog.ts`). Solo trae los planes
@@ -389,11 +455,17 @@ export async function fetchPlans(token: string): Promise<PlanCatalogEntry[]> {
   return response.json();
 }
 
-/** Trae el detalle de una empresa por id. */
-export async function fetchCompany(id: string, token: string): Promise<CompanyDetail> {
-  const response = await fetch(`${API_URL}/companies/${id}`, {
+/**
+ * Trae el detalle de una empresa por id. `companyId` es SIEMPRE la empresa activa de quien mira
+ * (define el alcance); sin ella la API responde como perfil básico. 404 = fuera de alcance,
+ * bloqueada o inexistente.
+ */
+export async function fetchCompany(id: string, token: string, companyId: string | undefined): Promise<CompanyDetail> {
+  const qs = companyId ? `?companyId=${companyId}` : '';
+  const response = await fetch(`${API_URL}/companies/${id}${qs}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
+  if (response.status === 404) throw new Error('Empresa no disponible.');
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     throw new Error(body?.message ?? `No se pudo cargar la empresa (${response.status}).`);
@@ -520,13 +592,15 @@ export type FeedView =
   | { vista: 'COMPLETA'; items: PostView[]; nextCursor: string | null }
   | { vista: 'SIN_DETALLE'; items: PostSinDetalleView[]; nextCursor: string | null; cta: 'CREAR_EMPRESA' };
 
-export type FeedParams = { companyId?: string; rubro?: string; cursor?: string; limit?: number };
+/** `deEmpresa`: solo las publicaciones de esa empresa (Publicaciones recientes de la ficha). */
+export type FeedParams = { companyId?: string; rubro?: string; deEmpresa?: string; cursor?: string; limit?: number };
 
 /** GET /posts/feed — único endpoint de publicaciones implementado hoy en api-bizmeet. */
 export async function fetchPostsFeed(params: FeedParams, token: string): Promise<FeedView> {
   const qs = new URLSearchParams();
   if (params.companyId) qs.set('companyId', params.companyId);
   if (params.rubro) qs.set('rubro', params.rubro);
+  if (params.deEmpresa) qs.set('deEmpresa', params.deEmpresa);
   if (params.cursor) qs.set('cursor', params.cursor);
   qs.set('limit', String(params.limit ?? 20));
 
@@ -1041,7 +1115,7 @@ export type Contraparte = {
   userId: string;
   /** null si la persona no completó (o borró) su perfil. */
   nombre: string | null;
-  /** Hoy siempre null (el perfil no tiene cargo todavía). */
+  /** Cargo en la empresa (PATCH .../members/:userId/cargo); null si no lo cargó. */
   cargo: string | null;
   fotoUrl: string | null;
   /** null = empresa no disponible (eliminada). */

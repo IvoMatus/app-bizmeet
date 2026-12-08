@@ -1,5 +1,6 @@
+import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -8,19 +9,39 @@ import { useAuthToken } from '@/hooks/use-auth-token';
 import { PLAN_LABEL } from '@/components/company/company-card';
 import { CompanyIcon } from '@/components/company/company-icons';
 import { DOCUMENT_TYPE_LABEL } from '@/components/company/kyb-documents-field';
+import { ContactButton } from '@/components/messages/contact-button';
+import { AvatarSlot } from '@/components/messages/conversation-avatar';
+import { PostCard } from '@/components/post/post-card';
 import { SocialGlyph } from '@/components/post/post-extras';
 import { SocialIcon } from '@/components/post/social-icons';
 import { SOCIAL_MEDIA_LABEL } from '@/components/post/social-media-data';
+import { useRubrosCatalog } from '@/components/post/use-rubros-catalog';
 import { StatusPill } from '@/components/profile/profile-primitives';
 import { RegisterHeader } from '@/components/register/register-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useActiveCompany } from '@/hooks/use-active-company';
 import { useTheme } from '@/hooks/use-theme';
-import { fetchCompany, fetchPlans, SOCIAL_MEDIA_KEYS, type CompanyDetail, type CompanyDetailMiembro, type CompanyDocumentType, type PlanCatalogEntry } from '@/utils/api';
+import {
+  fetchCompany,
+  fetchCompanyPeople,
+  fetchPlans,
+  fetchPostsFeed,
+  SOCIAL_MEDIA_KEYS,
+  type CompanyDetail,
+  type CompanyDetailMiembro,
+  type CompanyDetailPublica,
+  type CompanyPerson,
+  type CompanyPublicView,
+  type CompanyDocumentType,
+  type PlanCatalogEntry,
+  type PostView,
+} from '@/utils/api';
 import type { CompanyMemberView } from '@/utils/company-api';
+import { withStableCacheKey } from '@/utils/image';
 
-const TIPO_LABEL: Record<CompanyDetail['tipo'], string> = {
+const TIPO_LABEL: Record<CompanyPublicView['tipo'], string> = {
   CLUB: 'Club',
   CLIENTE: 'Cliente',
   PARTNER: 'Partner',
@@ -90,30 +111,221 @@ function SocialMediaCard({ company }: { company: CompanyMemberView }) {
   );
 }
 
+/** Card de sección de la ficha externa: título (+ algo a la derecha) y contenido. */
+function PublicSection({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.card, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
+      <View style={styles.cardHeader}>
+        <ThemedText accessibilityRole="header" style={[styles.sectionTitle, styles.flexShrink, { color: theme.textPrimary }]}>
+          {title}
+        </ThemedText>
+        {aside}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+type SectionProps = { company: CompanyDetailPublica; viewerCompanyId: string };
+
+// ponytail: publicaciones y equipo son secundarias — si fallan no se muestran y la ficha sigue
+// útil. Sumar un "Toca para reintentar" por sección si aparece el caso real.
+
+/** GET /posts/feed?deEmpresa= (las 3 últimas). Sin publicaciones no se renderiza. */
+function RecentPosts({ company, viewerCompanyId }: SectionProps) {
+  const getToken = useAuthToken();
+  const { rubros } = useRubrosCatalog();
+  const [posts, setPosts] = useState<PostView[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getToken()
+      .then((token) => (token ? fetchPostsFeed({ companyId: viewerCompanyId, deEmpresa: company.id, limit: 3 }, token) : null))
+      .then((feed) => !cancelled && feed?.vista === 'COMPLETA' && setPosts(feed.items))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [getToken, viewerCompanyId, company.id]);
+
+  if (posts.length === 0) return null;
+  return (
+    <PublicSection title="Publicaciones recientes">
+      {posts.map((post) => (
+        <PostCard key={post.id} post={post} rubros={rubros} />
+      ))}
+    </PublicSection>
+  );
+}
+
+/** GET /companies/:id/people con "Contactar" compacto por persona. Sin personas no se renderiza. */
+function TeamSection({ company, viewerCompanyId }: SectionProps) {
+  const theme = useTheme();
+  const getToken = useAuthToken();
+  const [people, setPeople] = useState<CompanyPerson[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getToken()
+      .then((token) => (token ? fetchCompanyPeople(company.id, viewerCompanyId, token) : null))
+      .then((next) => !cancelled && next && setPeople(next))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [getToken, viewerCompanyId, company.id]);
+
+  if (people.length === 0) return null;
+  return (
+    <PublicSection
+      title="Equipo & Contactos Clave"
+      aside={<StatusPill variant="accent" label={`${people.length} ${people.length === 1 ? 'contacto' : 'contactos'}`} />}>
+      <View style={styles.rows}>
+        {people.map((persona) => (
+          <View key={persona.userId} style={[styles.personRow, { backgroundColor: theme.surfaceInset }]}>
+            <AvatarSlot uri={null} size={48} icon="person" />
+            <View style={styles.personText}>
+              <ThemedText type="smallBold" numberOfLines={1} style={{ color: theme.textPrimary }}>
+                {persona.nombre ?? 'Miembro del equipo'}
+              </ThemedText>
+              {persona.cargo && (
+                <ThemedText numberOfLines={1} style={[styles.caption, { color: theme.accentText }]}>
+                  {persona.cargo}
+                </ThemedText>
+              )}
+            </View>
+            <ContactButton compact destinatario={{ userId: persona.userId, companyId: company.id }} empresa={company} persona={persona} />
+          </View>
+        ))}
+      </View>
+    </PublicSection>
+  );
+}
+
+/**
+ * Ficha de una empresa ajena (Figma 2047:2883 / 2047:2299, solo la estructura: sin desbloqueos,
+ * sellos de IA ni banner). Nunca muestra teléfono ni correo: la vista pública no los trae.
+ */
+function PublicCompanyDetail({ company, viewerCompanyId }: SectionProps) {
+  const theme = useTheme();
+  const cardStyle = [styles.card, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }];
+  const insetStyle = { backgroundColor: theme.surfaceInset };
+
+  return (
+    <ScrollView contentContainerStyle={[styles.content, styles.publicContent]}>
+      <View style={cardStyle}>
+        <View style={styles.identityTop}>
+          <AvatarSlot uri={company.logoUrl} size={64} radius={12} icon="company" />
+          {company.verified && <StatusPill variant="success" label="Verificada" />}
+        </View>
+        <View style={styles.identityText}>
+          <ThemedText type="h2" accessibilityRole="header" style={{ color: theme.textPrimary }}>
+            {company.name}
+          </ThemedText>
+          <ThemedText style={[styles.caption, { color: theme.accentText }]}>{company.industry}</ThemedText>
+          <ThemedText style={[styles.caption, { color: theme.textMuted }]}>{TIPO_LABEL[company.tipo]}</ThemedText>
+        </View>
+      </View>
+
+      {company.queHacemos && (
+        <PublicSection title="¿Qué hacemos?">
+          <ThemedText style={{ color: theme.textBody }}>{company.queHacemos}</ThemedText>
+        </PublicSection>
+      )}
+
+      {company.ofrecemos.length > 0 && (
+        <PublicSection
+          title="¿Qué ofrecemos?"
+          aside={
+            <ThemedText style={[styles.caption, { color: theme.textMuted }]}>
+              {company.ofrecemos.length} {company.ofrecemos.length === 1 ? 'solución' : 'soluciones'}
+            </ThemedText>
+          }>
+          <View style={styles.rows}>
+            {company.ofrecemos.map((item) => (
+              <View key={item} style={[styles.offerRow, insetStyle]}>
+                <View style={[styles.offerIcon, { backgroundColor: theme.accentStrong }]}>
+                  <CompanyIcon name="tag" color={theme.onButtonDark} width={16} height={16} />
+                </View>
+                <ThemedText type="smallBold" style={[styles.flexShrink, { color: theme.textPrimary }]}>
+                  {item}
+                </ThemedText>
+              </View>
+            ))}
+          </View>
+        </PublicSection>
+      )}
+
+      {company.buscamos.length > 0 && (
+        <PublicSection title="¿Qué buscamos?">
+          <ThemedText style={[styles.caption, { color: theme.textMuted }]}>
+            Conexiones estratégicas prioritarias para {company.name}:
+          </ThemedText>
+          <View style={styles.rows}>
+            {company.buscamos.map((item) => (
+              <View key={item} style={[styles.seekRow, insetStyle]}>
+                <View style={[styles.bullet, { backgroundColor: theme.accentStrong }]} />
+                <ThemedText type="small" style={[styles.flexShrink, { color: theme.textBody }]}>
+                  {item}
+                </ThemedText>
+              </View>
+            ))}
+          </View>
+        </PublicSection>
+      )}
+
+      {/* GalleryGrid (company-edit-sections) es la grilla de edición con tacho y subida: acá solo lectura. */}
+      {company.galeria.length > 0 && (
+        <PublicSection title="Galería de Operaciones & Servicios">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.gallery}>
+            {company.galeria.map((foto, index) => (
+              <Image
+                key={foto.id}
+                source={withStableCacheKey({ uri: foto.url })}
+                accessibilityLabel={`Foto ${index + 1} de ${company.galeria.length} de la galería`}
+                style={[styles.galleryPhoto, insetStyle]}
+                contentFit="cover"
+              />
+            ))}
+          </ScrollView>
+        </PublicSection>
+      )}
+
+      <RecentPosts company={company} viewerCompanyId={viewerCompanyId} />
+      <TeamSection company={company} viewerCompanyId={viewerCompanyId} />
+    </ScrollView>
+  );
+}
+
 export default function EmpresaDetalleScreen() {
   const theme = useTheme();
   const getToken = useAuthToken();
   const { id } = useLocalSearchParams<{ id: string }>();
+  // La API define el alcance con la empresa activa de quien mira: se espera a que cargue.
+  const { active } = useActiveCompany();
+  const viewerCompanyId = active?.company.id;
   const [company, setCompany] = useState<CompanyDetail | null>(null);
   const [plans, setPlans] = useState<PlanCatalogEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
+    if (active === undefined) return;
     getToken()
       .then(async (token) => {
         if (!token) throw new Error('No se pudo obtener la sesión.');
-        const [company, plans] = await Promise.all([fetchCompany(id, token), fetchPlans(token)]);
+        const [company, plans] = await Promise.all([fetchCompany(id, token, viewerCompanyId), fetchPlans(token)]);
         setCompany(company);
         setPlans(plans);
         setError(null);
       })
       .catch((e: Error) => setError(e.message));
-  }, [getToken, id]);
+  }, [getToken, id, active, viewerCompanyId]);
 
   // Al volver de Editar Empresa (o Cambiar plan) se ve lo recién guardado.
   useFocusEffect(load);
 
-  const breadcrumb = company ? `Empresas / ${company.name}` : 'Empresas';
+  const breadcrumb = !company ? 'Empresas' : company.esMiembro ? `Empresas / ${company.name}` : `Directorio / ${company.name}`;
 
   return (
     <ThemedView type="screenBackground" style={styles.flex}>
@@ -128,13 +340,31 @@ export default function EmpresaDetalleScreen() {
 
         {!company && !error && <ActivityIndicator color={theme.accent} style={styles.loading} />}
 
-        {company && (
+        {company && !company.esMiembro && viewerCompanyId && 'industry' in company && (
+          <PublicCompanyDetail company={company} viewerCompanyId={viewerCompanyId} />
+        )}
+
+        {/* Perfil básico (sin empresa activa o con el pago pendiente): la API solo manda el nombre. */}
+        {company && !company.esMiembro && !(viewerCompanyId && 'industry' in company) && (
+          <ScrollView contentContainerStyle={[styles.content, styles.publicContent]}>
+            <View style={[styles.card, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
+              <AvatarSlot uri={null} size={64} radius={12} icon="company" />
+              <ThemedText type="h2" accessibilityRole="header" style={{ color: theme.textPrimary }}>
+                {company.name}
+              </ThemedText>
+              <ThemedText type="small" style={{ color: theme.textMuted }}>
+                Con perfil básico solo ves el nombre de la empresa.
+              </ThemedText>
+            </View>
+          </ScrollView>
+        )}
+
+        {company?.esMiembro && (
           <ScrollView contentContainerStyle={styles.content}>
             <View style={[styles.card, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
               <ThemedText style={[styles.name, { color: theme.textPrimary }]}>{company.name}</ThemedText>
-              {!company.esMiembro && <ThemedText style={[styles.dataLabel, { color: theme.textMuted }]}>{company.industry}</ThemedText>}
-              {/* Sin badges (ajena y no verificada) no se renderiza la fila: el `gap` de la card dejaría un hueco. */}
-              {(company.esMiembro || company.verified) && (
+              {/* Miembro: siempre hay al menos el badge de plan (la ficha ajena va en PublicCompanyDetail). */}
+              {company.esMiembro && (
                 <View style={styles.badgeRow}>
                   {company.verified && <Badge label="Verificado" bg={theme.seekIconSoft} fg={theme.success} />}
                   {company.esMiembro && <Badge label={`Plan ${PLAN_LABEL[company.plan]}`} bg={theme.buttonDark} fg={theme.accent} />}
@@ -222,10 +452,81 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
+  flexShrink: {
+    flexShrink: 1,
+  },
   content: {
     gap: Spacing.four,
     paddingHorizontal: Spacing.three,
     paddingBottom: Spacing.six,
+  },
+  // Figma 20 de margen lateral en la ficha externa.
+  publicContent: {
+    paddingHorizontal: Spacing.three + Spacing.one,
+  },
+  identityTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  identityText: {
+    gap: Spacing.half,
+  },
+  // 12/16 (industria, tipo, contadores, bajadas, cargo): no hay type de 12, mismo patrón que Eyebrow.
+  caption: {
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  rows: {
+    gap: Spacing.two,
+  },
+  offerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    padding: Spacing.two,
+    borderRadius: 8,
+  },
+  offerIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  seekRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    padding: Spacing.two + Spacing.half,
+    borderRadius: 8,
+  },
+  bullet: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  gallery: {
+    gap: Spacing.two,
+  },
+  galleryPhoto: {
+    width: 264,
+    height: 176,
+    borderRadius: 8,
+  },
+  // flexWrap: el aviso de cupo de ContactButton compact ocupa el 100% y cae debajo de la fila.
+  personRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: Spacing.two,
+    padding: Spacing.two,
+    borderRadius: 8,
+  },
+  personText: {
+    flex: 1,
+    gap: Spacing.half,
   },
   loading: {
     marginTop: Spacing.four,

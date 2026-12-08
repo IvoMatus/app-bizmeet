@@ -54,7 +54,7 @@ export default function PlanScreen() {
     getToken()
       .then(async (token) => {
         if (!token) throw new Error('No se pudo obtener la sesión.');
-        const [company, plans] = await Promise.all([fetchCompany(companyId, token), fetchPlans(token)]);
+        const [company, plans] = await Promise.all([fetchCompany(companyId, token, companyId), fetchPlans(token)]);
         setCompany(company);
         setPlans(plans);
         setError(null);

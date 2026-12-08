@@ -53,7 +53,7 @@ export default function PagosScreen() {
     getToken()
       .then(async (token) => {
         if (!token) throw new Error('No se pudo obtener la sesión.');
-        const company = await fetchCompany(companyId, token);
+        const company = await fetchCompany(companyId, token, companyId);
         if (!company.esMiembro) throw new Error('No formas parte de esta empresa.');
         const canViewCompanyPayments = company.rol === 'ADMINISTRADOR';
         const payments = await fetchPayments(companyId, token, canViewCompanyPayments);

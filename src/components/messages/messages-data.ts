@@ -15,7 +15,7 @@ export type ConversationParams = {
   foto?: string;
 };
 
-/** "Persona • Cargo" (lo que haya; `cargo` hoy siempre viene null). */
+/** "Persona • Cargo" (lo que haya: los dos pueden venir null). */
 export function personaLine(nombre: string | null | undefined, cargo: string | null | undefined): string {
   return [nombre, cargo].filter(Boolean).join(' • ');
 }
