@@ -14,8 +14,8 @@ export default function AppTabs() {
     // use-profile-avatar.tsx), no en la raíz.
     <ProfileAvatarProvider>
       <Tabs
-        // Header acá solo para las tabs de una sola pantalla (Red). Las que tienen Stack
-        // propio ((home), (company), (messages), (benefits), perfil) lo ponen en su pantalla raíz (ver
+        // Header acá por si se suma una tab de una sola pantalla. Las que tienen Stack
+        // propio ((home), (company), (network), (messages), (benefits), perfil) lo ponen en su pantalla raíz (ver
         // tab-stack.tsx y perfil/_layout.tsx): así sus hijas, con header propio, no lo heredan.
         screenOptions={{ header: ({ options }) => <TabHeader title={options.title} /> }}
         tabBar={({ state, navigation }) => (
@@ -27,7 +27,7 @@ export default function AppTabs() {
         )}>
         <Tabs.Screen name="(home)" options={{ headerShown: false }} />
         <Tabs.Screen name="(company)" options={{ headerShown: false }} />
-        <Tabs.Screen name="network" options={{ title: 'Red' }} />
+        <Tabs.Screen name="(network)" options={{ headerShown: false }} />
         <Tabs.Screen name="(messages)" options={{ headerShown: false }} />
         <Tabs.Screen name="(benefits)" options={{ headerShown: false }} />
         <Tabs.Screen name="perfil" options={{ headerShown: false }} />

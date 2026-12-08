@@ -18,7 +18,7 @@ const BOTTOM_NAV_ITEMS: NavItem[] = [
   { key: '(home)', label: 'Inicio', icon: 'home' },
   { key: '(messages)', label: 'Mensajes', icon: 'chat' },
   { key: '(benefits)', label: 'Beneficios', icon: 'gift' },
-  { key: 'network', label: 'Red', icon: 'network' },
+  { key: '(network)', label: 'Red', icon: 'network' },
   { key: '(company)', label: 'Empresa' },
   { key: 'perfil', label: 'Perfil' },
 ];

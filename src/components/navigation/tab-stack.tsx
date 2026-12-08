@@ -37,7 +37,7 @@ export function TabHeader({ title }: { title?: string }) {
 }
 
 /**
- * Stack propio de una pestaña ((home), (company), (benefits)): solo la pantalla raíz lleva el
+ * Stack propio de una pestaña ((home), (company), (network), (benefits)): solo la pantalla raíz lleva el
  * TabHeader; las hijas traen su propio header (volver + título) y se apilan con el mismo push
  * opaco que el resto de la app. La barra inferior vive en el Tabs de arriba (app-tabs.tsx), así
  * que queda fija mientras las pantallas del Stack entran y salen.
