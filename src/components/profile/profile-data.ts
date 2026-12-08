@@ -6,9 +6,10 @@ import type { DocumentoIdentidad, UserProfileView } from '@/utils/api';
 
 const NO_DATA = '—';
 
-// MVP de un solo país/estado — mismo catálogo hardcodeado que step-1-personal-data.tsx (registro)
-// hasta que haya más de una opción real y convenga traerlo de un catálogo del backend.
 const COUNTRY_LABELS: Record<string, string> = { MX: 'México' };
+// `estado`/`comuna` ya se guardan con el nombre del catálogo (constants/catalogs.ts) y se muestran
+// tal cual. ponytail: fallback solo para perfiles viejos con el código de relleno 'CDMX' — borrar
+// cuando backend migre esos datos.
 const STATE_LABELS: Record<string, string> = { CDMX: 'Ciudad de México' };
 // Único valor confirmado del contrato (`experiencia: "PERFIL_BASICO" | ...`) — el resto del
 // enum no está documentado todavía; sin mapa, se muestra el código crudo (fallback abajo).

@@ -3,7 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { SymbolView } from 'expo-symbols';
 import { useRef } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
-import { useController, useForm, type Control } from 'react-hook-form';
+import { useController, useForm, useWatch, type Control } from 'react-hook-form';
 
 import { PrimaryButton } from '@/components/register/primary-button';
 import { ThemedText } from '@/components/themed-text';
@@ -13,13 +13,11 @@ import { ChipMultiSelect } from '@/components/ui/chip-multi-select';
 import { FormDatePicker } from '@/components/ui/form-date-picker';
 import { FormInput } from '@/components/ui/form-input';
 import { FormSelect } from '@/components/ui/form-select';
-import { COUNTRIES, LANGUAGES } from '@/constants/catalogs';
+import { COUNTRIES, LANGUAGES, REGIONS, regionOptions, subregionOptions } from '@/constants/catalogs';
 import { Spacing } from '@/constants/theme';
 import { useAccessibilityFocusOnMount } from '@/hooks/use-accessibility-focus-on-mount';
 import { useTheme } from '@/hooks/use-theme';
 
-const STATES = [{ label: 'Ciudad de México', value: 'CDMX' }];
-const CITIES = [{ label: 'Cuauhtémoc', value: 'cuauhtemoc' }];
 const COUNTRY_CODES = [{ label: '+52 🇲🇽', value: '+52' }];
 
 export type PersonalDataForm = {
@@ -44,8 +42,8 @@ const defaultValues: PersonalDataForm = {
   apellidoMaterno: '',
   fechaNacimiento: undefined as unknown as Date,
   pais: 'MX',
-  estado: 'CDMX',
-  comuna: 'cuauhtemoc',
+  estado: '',
+  comuna: '',
   codigoPais: '+52',
   celular: '',
   idiomas: [],
@@ -169,7 +167,10 @@ type Step1PersonalDataProps = {
 
 /** Paso 1: Datos personales — form + subida de foto de documento (revisión manual, C5). */
 export function Step1PersonalData({ onSubmit, submitLabel = 'Continuar al Paso 2', submitting, initialValues }: Step1PersonalDataProps) {
-  const { control, handleSubmit } = useForm<PersonalDataForm>({ defaultValues: { ...defaultValues, ...initialValues } });
+  const { control, handleSubmit, setValue } = useForm<PersonalDataForm>({ defaultValues: { ...defaultValues, ...initialValues } });
+  const [pais, estado] = useWatch({ control, name: ['pais', 'estado'] });
+  const { labels } = REGIONS[pais];
+  const comunas = subregionOptions(pais, estado);
   const headingRef = useAccessibilityFocusOnMount();
   const apellidoPaternoRef = useRef<TextInputRef>(null);
   const apellidoMaternoRef = useRef<TextInputRef>(null);
@@ -237,18 +238,38 @@ export function Step1PersonalData({ onSubmit, submitLabel = 'Continuar al Paso 2
         rules={{ required: 'Requerido' }}
       />
 
-      <FormSelect control={control} name="pais" label="País de residencia*" options={COUNTRIES} />
+      {COUNTRIES.length > 1 && (
+        <FormSelect
+          control={control}
+          name="pais"
+          label="País de residencia*"
+          options={COUNTRIES}
+          onChange={() => {
+            setValue('estado', '');
+            setValue('comuna', '');
+          }}
+        />
+      )}
 
       <View style={styles.row}>
         <View style={styles.flex1}>
-          <FormSelect control={control} name="estado" label="Estado/Región*" options={STATES} />
+          <FormSelect
+            control={control}
+            name="estado"
+            label={`${labels.region}*`}
+            options={regionOptions(pais)}
+            onChange={() => setValue('comuna', '')}
+            rules={{ required: 'Requerido' }}
+          />
         </View>
         <View style={styles.flex1}>
           <FormSelect
             control={control}
             name="comuna"
-            label="Comuna/Municipio*"
-            options={CITIES}
+            label={`${labels.subregion}*`}
+            options={comunas}
+            enabled={comunas.length > 0}
+            rules={{ required: 'Requerido' }}
           />
         </View>
       </View>

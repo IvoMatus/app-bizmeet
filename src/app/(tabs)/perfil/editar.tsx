@@ -23,7 +23,7 @@ import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { buildEditProfileForm, MOCK_PROFILE, type EditProfileForm } from '@/components/profile/profile-data';
 import { StatusPill } from '@/components/profile/profile-primitives';
 import { showAlert } from '@/components/ui/app-alert';
-import { COUNTRIES, LANGUAGES } from '@/constants/catalogs';
+import { COUNTRIES, LANGUAGES, REGIONS, regionOptions, subregionOptions } from '@/constants/catalogs';
 import { Spacing } from '@/constants/theme';
 import { ThemedText } from '@/components/themed-text';
 import { useSetProfileAvatarUrl } from '@/hooks/use-profile-avatar';
@@ -37,10 +37,13 @@ function buildProfilePatch(original: UserProfileView, form: EditProfileForm): Up
   if (form.firstName !== original.nombre) patch.nombre = form.firstName;
   if (form.paternalLastName !== original.apellidoPaterno) patch.apellidoPaterno = form.paternalLastName;
   if (form.maternalLastName !== (original.apellidoMaterno ?? '')) patch.apellidoMaterno = form.maternalLastName;
-  if (form.country !== original.pais) patch.pais = form.country;
   if (form.languages.join('|') !== (original.idiomas ?? []).join('|')) patch.idiomas = form.languages;
-  if (form.state !== original.estado) patch.estado = form.state;
-  if (form.municipality !== original.comuna) patch.comuna = form.municipality;
+  // La API valida país+estado+comuna como trío: si cambia uno, van los tres.
+  if (form.country !== original.pais || form.state !== original.estado || form.municipality !== original.comuna) {
+    patch.pais = form.country;
+    patch.estado = form.state;
+    patch.comuna = form.municipality;
+  }
   if (form.phone !== original.celular) patch.phoneNumber = form.phone;
   return patch;
 }
@@ -65,6 +68,11 @@ export default function EditarPerfilScreen() {
 
   const set = <K extends keyof EditProfileForm>(key: K) => (value: EditProfileForm[K]) =>
     setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
+  // Cambiar país resetea estado y comuna; cambiar estado resetea comuna.
+  const setCountry = (country: string) =>
+    setForm((prev) => (prev && prev.country !== country ? { ...prev, country, state: '', municipality: '' } : prev));
+  const setState = (state: string) =>
+    setForm((prev) => (prev && prev.state !== state ? { ...prev, state, municipality: '' } : prev));
 
   // ponytail: deps en `user?.id`, no en `user` — Clerk puede emitir un objeto `user` nuevo con
   // los mismos datos, y depender de la referencia completa reabre el fetch en loop.
@@ -142,6 +150,10 @@ export default function EditarPerfilScreen() {
       setSaveError('Elige al menos un idioma.');
       return;
     }
+    if (patch.pais && (!form.state || !form.municipality)) {
+      setSaveError('Completa tu lugar de residencia.');
+      return;
+    }
 
     setSaving(true);
     setSaveError(null);
@@ -159,6 +171,9 @@ export default function EditarPerfilScreen() {
       setSaving(false);
     }
   }
+
+  const catalog = form ? REGIONS[form.country] : undefined;
+  const comunas = form ? subregionOptions(form.country, form.state) : [];
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.screenBackground }]}>
@@ -205,20 +220,49 @@ export default function EditarPerfilScreen() {
           </FormSection>
 
           <FormSection icon="pin" eyebrow="Ubicación y enlace" title="Residencia y Contacto">
-            <SelectField
-              label="País de Residencia"
-              required
-              options={COUNTRIES.some((c) => c.value === form.country) ? COUNTRIES : [...COUNTRIES, { label: form.country, value: form.country }]}
-              value={form.country}
-              onChange={set('country')}
-            />
+            {COUNTRIES.length > 1 && (
+              <SelectField
+                label="País de Residencia"
+                required
+                options={COUNTRIES.some((c) => c.value === form.country) ? COUNTRIES : [...COUNTRIES, { label: form.country, value: form.country }]}
+                value={form.country}
+                onChange={setCountry}
+              />
+            )}
+            {/* Con catálogo del país: selects (estado → comuna). Sin catálogo la API los acepta libres. */}
             <View style={styles.row}>
-              <View style={styles.half}>
-                <FormField label="Estado / Entidad" value={form.state} onChangeText={set('state')} />
-              </View>
-              <View style={styles.half}>
-                <FormField label="Alcaldía / Comuna" value={form.municipality} onChangeText={set('municipality')} />
-              </View>
+              {catalog ? (
+                <>
+                  <View style={styles.half}>
+                    <SelectField
+                      label={catalog.labels.region}
+                      required
+                      options={regionOptions(form.country)}
+                      value={form.state}
+                      onChange={setState}
+                    />
+                  </View>
+                  <View style={styles.half}>
+                    <SelectField
+                      label={catalog.labels.subregion}
+                      required
+                      options={comunas}
+                      value={form.municipality}
+                      onChange={set('municipality')}
+                      disabled={comunas.length === 0}
+                    />
+                  </View>
+                </>
+              ) : (
+                <>
+                  <View style={styles.half}>
+                    <FormField label="Estado / Entidad" value={form.state} onChangeText={set('state')} />
+                  </View>
+                  <View style={styles.half}>
+                    <FormField label="Alcaldía / Comuna" value={form.municipality} onChangeText={set('municipality')} />
+                  </View>
+                </>
+              )}
             </View>
             <FormField
               label="Número Telefónico Directo"

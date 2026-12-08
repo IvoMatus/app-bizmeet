@@ -11,6 +11,7 @@ import {
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { SearchField } from '@/components/ui/search-field';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -31,6 +32,8 @@ export type FormSelectProps<
   enabled?: boolean;
   placeholder?: string;
   rules?: UseControllerProps<TFieldValues, TName>['rules'];
+  /** Después de elegir un valor distinto al actual (p. ej. resetear un select dependiente). */
+  onChange?: (value: TValue) => void;
 };
 
 /**
@@ -50,6 +53,7 @@ export function FormSelect<
   enabled = true,
   placeholder = 'Seleccionar',
   rules,
+  onChange,
 }: FormSelectProps<TFieldValues, TValue, TName>) {
   const theme = useTheme();
   const { field, fieldState } = useController({ control, name, rules });
@@ -69,7 +73,7 @@ export function FormSelect<
         accessibilityValue={{ text: selectedLabel ?? placeholder }}
         accessibilityState={{ disabled: !enabled }}
       >
-        <ThemedView type="card" style={[styles.trigger, { borderColor: theme.border }]}>
+        <ThemedView type="card" style={[styles.trigger, { borderColor: theme.border }, !enabled && styles.disabled]}>
           <ThemedText themeColor={selectedLabel ? 'text' : 'textSecondary'}>
             {selectedLabel ?? placeholder}
           </ThemedText>
@@ -85,7 +89,16 @@ export function FormSelect<
           un loop de render. Desmontar en vez de ocultar saca el fade-out (cierra al instante) y
           garantiza que nunca haya más de un Dialog de select vivo a la vez. */}
       {open && (
-        <OptionsSheet options={options} selected={field.value} onSelect={field.onChange} onClose={() => setOpen(false)} />
+        <OptionsSheet
+          options={options}
+          selected={field.value}
+          onSelect={(value) => {
+            if (value === field.value) return;
+            field.onChange(value);
+            onChange?.(value);
+          }}
+          onClose={() => setOpen(false)}
+        />
       )}
 
       {fieldState.error?.message && (
@@ -97,7 +110,12 @@ export function FormSelect<
   );
 }
 
-/** Hoja inferior con la lista de opciones (radio). Montarla solo mientras está abierta — ver el
+// ponytail: umbral fijo — con pocas opciones el buscador sobra.
+const SEARCH_MIN_OPTIONS = 10;
+const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Hoja inferior con la lista de opciones (radio); con muchas opciones suma un buscador (ignora
+ * mayúsculas y acentos). Montarla solo mientras está abierta — ver el
  * comment de arriba en `FormSelect`. También la usa `SelectField` de Editar perfil (sin react-hook-form). */
 export function OptionsSheet<TValue extends string | number>({
   options,
@@ -111,14 +129,30 @@ export function OptionsSheet<TValue extends string | number>({
   onClose: () => void;
 }) {
   const theme = useTheme();
+  const [query, setQuery] = useState('');
+  const searchable = options.length >= SEARCH_MIN_OPTIONS;
+  const visible = query ? options.filter((option) => fold(option.label).includes(fold(query))) : options;
 
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={[styles.backdrop, { backgroundColor: theme.modalBackdrop }]} onPress={onClose}>
         <Pressable onPress={() => {}}>
-          <SafeAreaView edges={['bottom']} style={[styles.sheet, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <SafeAreaView
+            edges={['bottom']}
+            style={[styles.sheet, searchable && styles.sheetSearchable, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            {searchable && (
+              <View style={styles.search}>
+                <SearchField value={query} onChangeText={setQuery} placeholder="Buscar" />
+              </View>
+            )}
             <FlatList
-              data={options}
+              data={visible}
+              keyboardShouldPersistTaps="handled"
+              ListEmptyComponent={
+                <ThemedText themeColor="textMuted" style={styles.option}>
+                  Sin resultados
+                </ThemedText>
+              }
               keyExtractor={(item) => String(item.value)}
               renderItem={({ item }) => (
                 <Pressable
@@ -145,6 +179,9 @@ const styles = StyleSheet.create({
   container: {
     gap: Spacing.one,
   },
+  disabled: {
+    opacity: 0.5,
+  },
   trigger: {
     borderRadius: Spacing.two,
     borderWidth: 1,
@@ -165,6 +202,14 @@ const styles = StyleSheet.create({
     // row. Revisit if a sheet ever needs to look cramped with 4+ real options.
     minHeight: 220,
     paddingVertical: Spacing.two,
+  },
+  // Alto fijo con buscador: si se achicara al filtrar, quedaría tapado por el teclado (anclada abajo).
+  sheetSearchable: {
+    height: '60%',
+  },
+  search: {
+    paddingHorizontal: Spacing.three,
+    paddingBottom: Spacing.two,
   },
   option: {
     paddingHorizontal: Spacing.four,

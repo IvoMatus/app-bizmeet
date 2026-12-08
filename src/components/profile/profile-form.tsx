@@ -249,6 +249,7 @@ export function SelectField({
   onChange,
   placeholder = 'Seleccionar',
   error,
+  disabled,
 }: {
   label: string;
   required?: boolean;
@@ -257,6 +258,7 @@ export function SelectField({
   onChange: (value: string) => void;
   placeholder?: string;
   error?: string;
+  disabled?: boolean;
 }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
@@ -268,8 +270,10 @@ export function SelectField({
       accessibilityLabel={label}
       accessibilityValue={{ text: selectedLabel || placeholder }}
       accessibilityHint={error}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={() => setOpen(true)}
-      style={styles.field}>
+      style={[styles.field, disabled && { opacity: 0.5 }]}>
       <ThemedText style={[styles.fieldLabel, { color: theme.textMuted }]}>
         {label}
         {required && <ThemedText style={{ color: theme.error }}>*</ThemedText>}
