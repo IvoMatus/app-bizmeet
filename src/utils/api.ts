@@ -573,7 +573,8 @@ export type PostView = {
   /** `GET /posts/feed` en vista COMPLETA ya trae esto embebido — evita el N+1 de pedir
    * `GET /companies/:id` por cada autor distinto del feed (ver `post-card.tsx`). */
   /** null si la empresa autora ya no existe (mostrar "Empresa no disponible"). */
-  empresa: { id: string; name: string; tipo: 'CLUB' | 'CLIENTE' | 'PARTNER'; verified: boolean } | null;
+  /** `logoUrl` firmada (vence a los 15 min); null si la empresa no subió logo. */
+  empresa: { id: string; name: string; tipo: 'CLUB' | 'CLIENTE' | 'PARTNER'; verified: boolean; logoUrl: string | null } | null;
   /** Lo que eligió el autor (para un futuro editor); para renderizar usar `socialMedia`. */
   socialMediaKeys: SocialMediaKey[];
   /** `socialMediaKeys` ya resueltas con las URLs actuales de la empresa (la que ya no tiene se omite). */

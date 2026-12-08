@@ -3,6 +3,7 @@ import { SymbolView } from 'expo-symbols';
 import { useState, type ComponentProps } from 'react';
 import { Pressable, StyleSheet, View, type TextLayoutEventData, type ViewStyle } from 'react-native';
 
+import { AvatarSlot } from '@/components/messages/conversation-avatar';
 import { POST_TYPE_LABEL, timeAgo } from '@/components/post/post-data';
 import { PostMediaHero } from '@/components/post/post-attachments';
 import { rubroNombre } from '@/components/post/use-rubros-catalog';
@@ -154,9 +155,13 @@ export function PostCard({ post, rubros }: { post: PostView; rubros: Rubro[] | n
         { backgroundColor: theme.feedCard, borderColor: theme.surfaceBorder, shadowColor: theme.cardShadow, opacity: pressed ? 0.95 : 1 },
       ]}>
       <View style={styles.author}>
-        <View style={[styles.avatar, { backgroundColor: palette.bg, borderColor: palette.border }]}>
-          <SymbolView tintColor={palette.fg} name={{ ios: 'building.2', android: 'business', web: 'business' }} size={17} />
-        </View>
+        {post.empresa?.logoUrl ? (
+          <AvatarSlot uri={post.empresa.logoUrl} size={40} radius={12} icon="company" />
+        ) : (
+          <View style={[styles.avatar, { backgroundColor: palette.bg, borderColor: palette.border }]}>
+            <SymbolView tintColor={palette.fg} name={{ ios: 'building.2', android: 'business', web: 'business' }} size={17} />
+          </View>
+        )}
         <View style={styles.authorText}>
           <View style={styles.nameRow}>
             <View style={styles.nameWrap}>

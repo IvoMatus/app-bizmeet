@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthToken } from '@/hooks/use-auth-token';
 
 import { ContactButton } from '@/components/messages/contact-button';
+import { AvatarSlot } from '@/components/messages/conversation-avatar';
 import { PostAttachmentGallery } from '@/components/post/post-attachment-gallery';
 import { POST_TYPE_LABEL, timeAgo } from '@/components/post/post-data';
 import { ImpactMetricsGrid, PostChannelsCard } from '@/components/post/post-extras';
@@ -152,9 +153,13 @@ export default function PublicacionDetalleScreen() {
             accessibilityLabel={`Ver empresa ${author?.name ?? post.companyId}`}
             onPress={() => router.push(`/empresa/${post.companyId}`)}
             style={[styles.card, styles.authorCard, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
-            <View style={[styles.authorIcon, { backgroundColor: theme.surfaceInset, borderColor: theme.surfaceBorder }]}>
-              <SymbolView tintColor={theme.textMuted} name={{ ios: 'building.2', android: 'business', web: 'business' }} size={18} />
-            </View>
+            {post.empresa?.logoUrl ? (
+              <AvatarSlot uri={post.empresa.logoUrl} size={44} icon="company" />
+            ) : (
+              <View style={[styles.authorIcon, { backgroundColor: theme.surfaceInset, borderColor: theme.surfaceBorder }]}>
+                <SymbolView tintColor={theme.textMuted} name={{ ios: 'building.2', android: 'business', web: 'business' }} size={18} />
+              </View>
+            )}
             <View style={styles.authorInfo}>
               <ThemedText type="smallBold" style={{ color: theme.textPrimary }}>
                 {author?.name ?? 'Cargando empresa…'}
