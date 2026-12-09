@@ -51,6 +51,15 @@ export function PendingInvitationCard({
         </ThemedText>
       </View>
 
+      {invitation.cargo && (
+        <View style={styles.roleRow}>
+          <ProfileIcon name="person" color={theme.accent} width={14} height={14} />
+          <ThemedText type="smallBold" themeColor="textPrimary" style={styles.flex1}>
+            Cargo asignado: {invitation.cargo}
+          </ThemedText>
+        </View>
+      )}
+
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Aceptar invitación de ${invitation.companyName}`}

@@ -1,4 +1,5 @@
 import { SymbolView } from 'expo-symbols';
+import type { ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -8,6 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { showAlert } from '@/components/ui/app-alert';
 import { FormInput } from '@/components/ui/form-input';
 import { FormSelect } from '@/components/ui/form-select';
+import { CargoSelect, resolveCargo, useCargosCatalog, type CargoFields } from '@/components/team/cargo-select';
 import type { ConfirmedMember, Owner, PendingMember, TeamMember, TeamQuota } from '@/components/team/team-data';
 import { ROLE_OPTIONS } from '@/components/team/team-data';
 import { Spacing } from '@/constants/theme';
@@ -72,7 +74,7 @@ export function QuotaCard({
   );
 }
 
-type InviteFormValues = { email: string; role: string };
+type InviteFormValues = CargoFields & { email: string; role: string };
 
 /** Acordeón "Invitar nuevo contacto", ya expandido por defecto. */
 export function InviteFormCard({
@@ -82,14 +84,17 @@ export function InviteFormCard({
 }: {
   disabled: boolean;
   disabledReason?: string;
-  onInvite: (correo: string, rol: 'ADMINISTRADOR' | 'INVITADO') => Promise<void>;
+  onInvite: (correo: string, rol: 'ADMINISTRADOR' | 'INVITADO', cargo: string | null) => Promise<void>;
 }) {
   const theme = useTheme();
-  const { control, handleSubmit, reset } = useForm<InviteFormValues>({ defaultValues: { email: '', role: '' } });
+  const cargos = useCargosCatalog();
+  const { control, handleSubmit, reset } = useForm<InviteFormValues>({
+    defaultValues: { email: '', role: '', cargo: '', cargoOtro: '' },
+  });
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      await onInvite(values.email, values.role as 'ADMINISTRADOR' | 'INVITADO');
+      await onInvite(values.email, values.role as 'ADMINISTRADOR' | 'INVITADO', resolveCargo(values));
       showAlert('Invitación enviada', `Se envió la invitación a ${values.email}.`);
       reset();
     } catch (e) {
@@ -126,13 +131,15 @@ export function InviteFormCard({
             autoCapitalize="none"
             rules={{ required: 'El correo es obligatorio' }}
           />
+          {/* Figma: "Rol en la organización" es el cargo (CEO, CTO…); los permisos van aparte. */}
+          <CargoSelect control={control} cargos={cargos} label="Rol en la organización" />
           <FormSelect
             control={control}
             name="role"
-            label="Rol en la organización"
+            label="Permisos en la empresa"
             options={ROLE_OPTIONS}
-            placeholder="Selecciona un rol"
-            rules={{ required: 'Selecciona un rol' }}
+            placeholder="Selecciona los permisos"
+            rules={{ required: 'Selecciona los permisos' }}
           />
           <Pressable
             accessibilityRole="button"
@@ -155,7 +162,16 @@ export function InviteFormCard({
  * ficticios del mock original (verificación biométrica, firma digital SAT/RUT, móvil verificado:
  * ninguno existe en `GET /companies/:id/members`).
  */
-export function OwnerCard({ owner }: { owner: Owner }) {
+export function OwnerCard({
+  owner,
+  onEditCargo,
+  cargoEditor,
+}: {
+  owner: Owner;
+  onEditCargo?: (owner: Owner) => void;
+  /** Editor inline del cargo (`CargoEditor`), cuando está abierto para esta persona. */
+  cargoEditor?: ReactNode;
+}) {
   const theme = useTheme();
 
   return (
@@ -177,11 +193,27 @@ export function OwnerCard({ owner }: { owner: Owner }) {
               <ThemedText type="smallBold" themeColor="textPrimary">
                 {owner.name}
               </ThemedText>
+              {owner.cargo && (
+                <ThemedText type="small" themeColor="textMuted">
+                  {owner.cargo}
+                </ThemedText>
+              )}
               <ThemedText type="small" themeColor="accent">
                 {owner.title}
               </ThemedText>
             </View>
+            {onEditCargo && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Cambiar cargo de ${owner.name}`}
+                onPress={() => onEditCargo(owner)}
+                hitSlop={Spacing.two}
+                style={styles.menuButton}>
+                <SymbolView name={{ ios: 'ellipsis', android: 'more_vert', web: 'more_vert' }} tintColor={theme.textMuted} size={18} />
+              </Pressable>
+            )}
           </View>
+          {cargoEditor}
         </View>
       </View>
     </View>
@@ -195,8 +227,11 @@ export function MemberCard({
   onResend,
   onCancel,
   onChangeRole,
+  cargoEditor,
 }: {
   member: TeamMember;
+  /** Editor inline del cargo (`CargoEditor`), cuando está abierto para este miembro. */
+  cargoEditor?: ReactNode;
   onMessage?: (m: ConfirmedMember) => void;
   onResend?: (m: PendingMember) => void;
   onCancel?: (m: PendingMember) => void;
@@ -215,6 +250,11 @@ export function MemberCard({
             <ThemedText type="smallBold" themeColor="textPrimary">
               {member.name}
             </ThemedText>
+            {member.cargo && (
+              <ThemedText type="small" themeColor="textMuted">
+                {member.cargo}
+              </ThemedText>
+            )}
             <ThemedText type="small" themeColor="accent">
               {member.role}
             </ThemedText>
@@ -228,6 +268,8 @@ export function MemberCard({
             <SymbolView name={{ ios: 'ellipsis', android: 'more_vert', web: 'more_vert' }} tintColor={theme.textMuted} size={18} />
           </Pressable>
         </View>
+
+        {cargoEditor}
 
         <View style={[styles.divider, { backgroundColor: theme.surfaceBorder }]} />
 
@@ -259,6 +301,11 @@ export function MemberCard({
           <ThemedText type="smallBold" themeColor="textPrimary" numberOfLines={1}>
             {member.email}
           </ThemedText>
+          {member.cargo && (
+            <ThemedText type="small" themeColor="textMuted">
+              Cargo: {member.cargo}
+            </ThemedText>
+          )}
           <ThemedText type="small" themeColor="textMuted">
             Rol: {member.role}
           </ThemedText>

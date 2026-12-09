@@ -7,11 +7,14 @@ export type PendingInvitation = {
   id: string;
   companyName: string;
   proposedRole: RolEmpresa;
+  /** Cargo asignado por quien invita (CEO, CTO…); null si no asignó. */
+  cargo: string | null;
   venceEn: string;
 };
 
 export function toPendingInvitation(v: MyInvitationView): PendingInvitation {
-  return { id: v.id, companyName: v.companyName ?? 'Empresa', proposedRole: v.rol, venceEn: v.venceEn };
+  // `?? null`: mientras el backend no mande `cargo`, llega undefined.
+  return { id: v.id, companyName: v.companyName ?? 'Empresa', proposedRole: v.rol, cargo: v.cargo ?? null, venceEn: v.venceEn };
 }
 
 /** Empresa a la que el usuario está vinculado (GET /companies/mine). Sin `invitedByName` —

@@ -7,6 +7,7 @@ import { useAuthToken } from '@/hooks/use-auth-token';
 
 import { RegisterHeader } from '@/components/register/register-header';
 import { showAlert } from '@/components/ui/app-alert';
+import { CargoEditor } from '@/components/team/cargo-select';
 import {
   InviteFormCard,
   MemberCard,
@@ -34,6 +35,7 @@ import {
   fetchCompanyMembers,
   inviteCompanyMember,
   removeCompanyMember,
+  updateCompanyMemberCargo,
   updateCompanyMemberRole,
   type RolEmpresa,
 } from '@/utils/api';
@@ -46,6 +48,8 @@ export default function EquipoScreen() {
   const { companyId } = useLocalSearchParams<{ companyId: string }>();
   const [team, setTeam] = useState<TeamData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** userId cuyo cargo se está editando inline (miembro o el Administrador de referencia). */
+  const [editingCargoOf, setEditingCargoOf] = useState<string | null>(null);
 
   const load = useCallback(() => {
     getToken()
@@ -110,13 +114,20 @@ export default function EquipoScreen() {
   const withTokenAlert = (action: (token: string) => Promise<void>, failTitle: string) =>
     withToken(action).catch((e: Error) => showAlert(failTitle, e.message));
 
-  const handleInvite = (correo: string, rol: RolEmpresa) => withToken((token) => inviteCompanyMember(companyId, correo, rol, token).then(() => undefined));
+  const handleInvite = (correo: string, rol: RolEmpresa, cargo: string | null) =>
+    withToken((token) => inviteCompanyMember(companyId, correo, rol, cargo, token).then(() => undefined));
 
   const handleResend = (member: PendingMember) =>
     withTokenAlert(
       async (token) => {
         await cancelCompanyInvitation(companyId, member.id, token);
-        await inviteCompanyMember(companyId, member.email, member.role === ROLE_LABEL.ADMINISTRADOR ? 'ADMINISTRADOR' : 'INVITADO', token);
+        await inviteCompanyMember(
+          companyId,
+          member.email,
+          member.role === ROLE_LABEL.ADMINISTRADOR ? 'ADMINISTRADOR' : 'INVITADO',
+          member.cargo,
+          token,
+        );
       },
       'No se pudo reenviar la invitación',
     );
@@ -126,6 +137,20 @@ export default function EquipoScreen() {
 
   const handleRemove = (member: ConfirmedMember) =>
     withTokenAlert((token) => removeCompanyMember(companyId, member.id, token), 'No se pudo quitar al colaborador');
+
+  /** Editor inline del cargo de `userId` si está abierto; el error lo muestra un alert y el editor queda abierto. */
+  const cargoEditorFor = (userId: string, current: string | null) =>
+    editingCargoOf === userId ? (
+      <CargoEditor
+        current={current}
+        onCancel={() => setEditingCargoOf(null)}
+        onSave={(cargo) =>
+          withToken((token) => updateCompanyMemberCargo(companyId, userId, cargo, token))
+            .then(() => setEditingCargoOf(null))
+            .catch((e: Error) => showAlert('No se pudo cambiar el cargo', e.message))
+        }
+      />
+    ) : undefined;
 
   const handleChangeRole = (member: ConfirmedMember) => {
     const currentIsAdmin = member.role === ROLE_LABEL.ADMINISTRADOR;
@@ -138,6 +163,7 @@ export default function EquipoScreen() {
             'No se pudo cambiar el rol',
           ),
       },
+      { text: 'Cambiar cargo', onPress: () => setEditingCargoOf(member.id) },
       { text: 'Quitar del equipo', style: 'destructive', onPress: () => handleRemove(member) },
       { text: 'Cancelar', style: 'cancel' },
     ]);
@@ -181,7 +207,13 @@ export default function EquipoScreen() {
             onInvite={handleInvite}
           />
 
-          {team.owner && <OwnerCard owner={team.owner} />}
+          {team.owner && (
+            <OwnerCard
+              owner={team.owner}
+              onEditCargo={(owner) => setEditingCargoOf(owner.id)}
+              cargoEditor={cargoEditorFor(team.owner.id, team.owner.cargo)}
+            />
+          )}
 
           <View style={styles.sectionHeaderRow}>
             <ThemedText type="small" style={[styles.eyebrow, { color: theme.eyebrow }]}>
@@ -204,6 +236,7 @@ export default function EquipoScreen() {
                 onResend={handleResend}
                 onCancel={handleCancel}
                 onChangeRole={handleChangeRole}
+                cargoEditor={member.status === 'confirmed' ? cargoEditorFor(member.id, member.cargo) : undefined}
               />
             ))
           )}

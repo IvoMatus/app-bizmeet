@@ -806,7 +806,7 @@ export async function markNotificationsRead(token: string, ids?: string[]): Prom
 export type RolEmpresa = 'ADMINISTRADOR' | 'INVITADO';
 
 /** GET /companies/:id/members. Ojo: no trae `email` — el backend no lo expone en esta vista. */
-export type MiembroView = { userId: string; rol: RolEmpresa; nombre: string | null };
+export type MiembroView = { userId: string; rol: RolEmpresa; nombre: string | null; cargo: string | null };
 
 export async function fetchCompanyMembers(companyId: string, token: string): Promise<MiembroView[]> {
   const response = await fetch(`${API_URL}/companies/${companyId}/members`, {
@@ -836,6 +836,32 @@ export async function updateCompanyMemberRole(
   }
 }
 
+/** PATCH /companies/:id/members/:userId/cargo — la propia persona o un Administrador. Texto libre
+ * (máx 80); null lo borra. */
+export async function updateCompanyMemberCargo(companyId: string, userId: string, cargo: string | null, token: string): Promise<void> {
+  const response = await fetch(`${API_URL}/companies/${companyId}/members/${userId}/cargo`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ cargo }),
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message ?? `No se pudo cambiar el cargo (${response.status}).`);
+  }
+}
+
+/** GET /catalogs/cargos — sugerencias (CEO, CTO…), sin "Otro": el cargo igual es texto libre. */
+export async function fetchCargos(token: string): Promise<string[]> {
+  const response = await fetch(`${API_URL}/catalogs/cargos`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message ?? `No se pudo cargar el catálogo de cargos (${response.status}).`);
+  }
+  return ((await response.json()) as { cargos: string[] }).cargos;
+}
+
 export async function removeCompanyMember(companyId: string, userId: string, token: string): Promise<void> {
   const response = await fetch(`${API_URL}/companies/${companyId}/members/${userId}`, {
     method: 'DELETE',
@@ -855,6 +881,8 @@ export type CompanyInvitationView = {
   companyId: string;
   correo: string;
   rol: RolEmpresa;
+  /** Cargo que tendrá al aceptar; null si no se asignó. */
+  cargo: string | null;
   invitadaPor: string;
   estado: EstadoInvitacion;
   venceEn: string;
@@ -876,12 +904,14 @@ export async function inviteCompanyMember(
   companyId: string,
   correo: string,
   rol: RolEmpresa,
+  cargo: string | null,
   token: string,
 ): Promise<CompanyInvitationView> {
   const response = await fetch(`${API_URL}/companies/${companyId}/invitations`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ correo, rol }),
+    // ponytail: `cargo` solo si hay — sin cargo el body es el de siempre, aunque el backend aún no lo acepte.
+    body: JSON.stringify(cargo ? { correo, rol, cargo } : { correo, rol }),
   });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
@@ -907,6 +937,8 @@ export type MyInvitationView = {
   companyId: string;
   companyName: string | null;
   rol: RolEmpresa;
+  /** Cargo asignado por quien invita; null si no asignó. */
+  cargo: string | null;
   venceEn: string;
 };
 

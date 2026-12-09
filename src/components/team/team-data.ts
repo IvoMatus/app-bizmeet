@@ -28,8 +28,11 @@ export function maxContactsForPlan(planCode: string | null | undefined): number 
 }
 
 export type Owner = {
+  id: string;
   name: string;
   title: string;
+  /** Cargo en la empresa (CEO, CTO…), no el rol de permisos. */
+  cargo: string | null;
 };
 
 export type ConfirmedMember = {
@@ -37,6 +40,7 @@ export type ConfirmedMember = {
   status: 'confirmed';
   name: string;
   role: string;
+  cargo: string | null;
 };
 
 export type PendingMember = {
@@ -44,6 +48,7 @@ export type PendingMember = {
   status: 'pending';
   email: string;
   role: string;
+  cargo: string | null;
 };
 
 export type TeamMember = ConfirmedMember | PendingMember;
@@ -73,15 +78,18 @@ export function buildTeamData(
   invitaciones: CompanyInvitationView[],
 ): TeamData {
   const admins = miembros.filter((m) => m.rol === 'ADMINISTRADOR');
-  const owner: Owner | null = admins[0] ? { name: admins[0].nombre ?? admins[0].userId, title: ROLE_LABEL.ADMINISTRADOR } : null;
+  const owner: Owner | null = admins[0]
+    ? { id: admins[0].userId, name: admins[0].nombre ?? admins[0].userId, title: ROLE_LABEL.ADMINISTRADOR, cargo: admins[0].cargo }
+    : null;
 
   const confirmed: ConfirmedMember[] = miembros
     .filter((m) => !owner || m.userId !== admins[0]?.userId)
-    .map((m) => ({ id: m.userId, status: 'confirmed', name: m.nombre ?? 'Sin nombre registrado', role: ROLE_LABEL[m.rol] }));
+    .map((m) => ({ id: m.userId, status: 'confirmed', name: m.nombre ?? 'Sin nombre registrado', role: ROLE_LABEL[m.rol], cargo: m.cargo }));
 
   const pending: PendingMember[] = invitaciones
     .filter((i) => i.estado === 'PENDIENTE')
-    .map((i) => ({ id: i.id, status: 'pending', email: i.correo, role: ROLE_LABEL[i.rol] }));
+    // `?? null`: mientras el backend no mande `cargo` en las invitaciones, llega undefined.
+    .map((i) => ({ id: i.id, status: 'pending', email: i.correo, role: ROLE_LABEL[i.rol], cargo: i.cargo ?? null }));
 
   return {
     companyName,
