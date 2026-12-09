@@ -204,7 +204,14 @@ export default function InicioScreen() {
           keyExtractor={(post) => post.id}
           accessible={false}
           contentContainerStyle={styles.list}
-          onEndReachedThreshold={0.4}
+          // Cards pesadas (imagen + ~50 vistas): tandas chicas para no montar 10 de golpe en el
+          // hilo de UI durante un fling. Pedir la página 2 pantallas antes para que la inercia no choque el final.
+          // Medido (Redmi, release, 5 flings, junto con cachePolicy memory-disk): janky 33% → 0,4%, p90 69 → 7 ms.
+          // ponytail: si vuelve a trabarse con más posts, `adb shell dumpsys gfxinfo` y después FlashList.
+          initialNumToRender={4}
+          maxToRenderPerBatch={4}
+          windowSize={11}
+          onEndReachedThreshold={2}
           onEndReached={onEndReached}
           refreshControl={
             <RefreshControl

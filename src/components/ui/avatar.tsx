@@ -22,7 +22,17 @@ export function PersonAvatar({ uri, size }: AvatarProps) {
 function AvatarSlot({ uri, size, radius, icon }: AvatarProps & { radius: number; icon: 'company' | 'person' }) {
   const theme = useTheme();
   const shape = { width: size, height: size, borderRadius: radius };
-  if (uri) return <Image source={withStableCacheKey({ uri })} style={[shape, { backgroundColor: theme.surfaceInset }]} contentFit="cover" />;
+  // memory-disk: el default 'disk' saltea la caché en memoria en Android y redecodifica cada logo
+  // en cada montaje (el mismo logo, una vez por post del muro). Seguro: la API usa key nueva por subida.
+  if (uri)
+    return (
+      <Image
+        source={withStableCacheKey({ uri })}
+        cachePolicy="memory-disk"
+        style={[shape, { backgroundColor: theme.surfaceInset }]}
+        contentFit="cover"
+      />
+    );
   return (
     <View style={[shape, styles.fallback, { backgroundColor: theme.surfaceInset }]}>
       <SymbolView

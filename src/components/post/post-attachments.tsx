@@ -28,6 +28,8 @@ export function PostMediaHero({ adjuntos }: { adjuntos: AdjuntoView[] }) {
       {first.tipo === 'IMAGEN' && first.url ? (
         <Image
           source={withStableCacheKey({ uri: first.url })}
+          // Default 'disk' = sin caché en memoria en Android: redecodifica al remontar (ver avatar.tsx).
+          cachePolicy="memory-disk"
           accessibilityLabel="Imagen adjunta a la publicación"
           style={StyleSheet.absoluteFill}
           contentFit="cover"
