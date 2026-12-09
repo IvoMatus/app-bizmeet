@@ -3,17 +3,19 @@ import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { PAGOS_HABILITADOS } from '@/constants/features';
 import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useTheme } from '@/hooks/use-theme';
 import type { CupoConversaciones } from '@/utils/api';
 
-const ASK_ADMIN = 'Pídele al administrador de tu empresa que suba de plan.';
+// Sin sistema de pago (PAGOS_HABILITADOS) no se ofrece subir de plan: ni link ni "pídele al admin".
+const ASK_ADMIN = PAGOS_HABILITADOS ? ' Pídele al administrador de tu empresa que suba de plan.' : '';
 
 /** Id de la empresa activa si el motor deja cambiarle el plan (`derechos['change-plan']`), si no null. */
 function usePlanCompanyId(): string | null {
   const { active, context } = useActiveCompany();
-  return active && context?.derechos['change-plan']?.permitida ? active.company.id : null;
+  return PAGOS_HABILITADOS && active && context?.derechos['change-plan']?.permitida ? active.company.id : null;
 }
 
 /** Mismo destino que el CTA de PendingPaymentBanner. */
@@ -45,7 +47,7 @@ export function PlanNotice({ message, planCta = false }: { message: string; plan
     <View accessibilityRole="alert" style={[styles.notice, { backgroundColor: theme.warningSurface, borderColor: theme.warningBorder }]}>
       <ThemedText type="small" themeColor="warningText" style={styles.noticeText}>
         {message}
-        {planCta && !planCompanyId ? ` ${ASK_ADMIN}` : ''}
+        {planCta && !planCompanyId ? ASK_ADMIN : ''}
       </ThemedText>
       {planCta && planCompanyId && <PlanLink companyId={planCompanyId} label="Subir de plan" color={theme.warningText} />}
     </View>
@@ -99,7 +101,7 @@ export function QuotaCard({ cupo }: { cupo: CupoConversaciones }) {
       {empty && (
         <ThemedText type="small" style={{ color: theme.textMuted }}>
           {saldo === 0 ? 'Sin cupos de conversación este mes.' : 'Tu plan no incluye iniciar conversaciones.'}
-          {planCompanyId ? '' : ` ${ASK_ADMIN}`}
+          {planCompanyId ? '' : ASK_ADMIN}
         </ThemedText>
       )}
     </View>

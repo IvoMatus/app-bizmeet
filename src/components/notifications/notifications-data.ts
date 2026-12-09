@@ -1,3 +1,4 @@
+import { PAGOS_HABILITADOS } from '@/constants/features';
 import type { NotificationItemStatus, NotificationItemType, NotificationItemView } from '@/utils/api';
 
 export type NotificationType = NotificationItemType;
@@ -26,6 +27,7 @@ function actionFor(item: NotificationItemView): { actionLabel?: string; actionRo
     case 'invitation':
       return { actionLabel: 'Ver invitación', actionRoute: '/perfil/invitaciones' };
     case 'payment':
+      if (!PAGOS_HABILITADOS) return {};
       return { actionLabel: 'Ver pagos', actionRoute: `/perfil/pagos?companyId=${item.companyId}` };
     case 'team':
       return {};

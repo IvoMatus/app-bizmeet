@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { PLAN_LABEL } from '@/components/company/company-card';
 import { ThemedText } from '@/components/themed-text';
+import { PAGOS_HABILITADOS } from '@/constants/features';
 import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useTheme } from '@/hooks/use-theme';
@@ -19,7 +20,8 @@ export function PendingPaymentBanner() {
   if (!pendingPayment || !active) return null;
 
   const { id, name, plan } = active.company;
-  const canPay = context?.derechos['change-plan']?.permitida === true;
+  // Sin sistema de pago (PAGOS_HABILITADOS) el aviso informa el estado pero sin CTA a /empresa/plan.
+  const canPay = PAGOS_HABILITADOS && context?.derechos['change-plan']?.permitida === true;
 
   return (
     <View

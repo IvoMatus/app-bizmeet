@@ -20,6 +20,7 @@ import { RegisterHeader } from '@/components/register/register-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { EnterpriseLogo, PersonAvatar } from '@/components/ui/avatar';
+import { PAGOS_HABILITADOS } from '@/constants/features';
 import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useTheme } from '@/hooks/use-theme';
@@ -426,7 +427,7 @@ export default function EmpresaDetalleScreen() {
                     );
                   })()
                 )}
-                {company.puedeCambiarPlan && (
+                {company.puedeCambiarPlan && PAGOS_HABILITADOS && (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Cambiar plan"

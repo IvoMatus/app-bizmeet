@@ -5,6 +5,7 @@ import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { PrimaryButton } from '@/components/register/primary-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { PAGOS_HABILITADOS } from '@/constants/features';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -65,23 +66,28 @@ export function Step4Success({ onUpgrade, onContinueBasic }: Step4SuccessProps) 
         </ThemedText>
       </ThemedView>
 
-      <ThemedView type="card" style={styles.card}>
-        <ThemedText type="smallBold">Perfil Básico</ThemedText>
-        <PerkList perks={BASIC_PERKS} tint={theme.textMuted} />
-      </ThemedView>
+      {/* Comparativa de planes: oculta sin sistema de pago (PAGOS_HABILITADOS). */}
+      {PAGOS_HABILITADOS && (
+        <>
+          <ThemedView type="card" style={styles.card}>
+            <ThemedText type="smallBold">Perfil Básico</ThemedText>
+            <PerkList perks={BASIC_PERKS} tint={theme.textMuted} />
+          </ThemedView>
 
-      <ThemedView type="cardElevated" style={[styles.card, styles.premiumCard, { borderColor: theme.accent }]}>
-        <View style={styles.premiumBadge}>
-          <ThemedText type="small" themeColor="accentStrong">
-            RECOMENDADO · MÁXIMO VALOR
-          </ThemedText>
-        </View>
-        <ThemedText type="smallBold">Empresa / Persona Premium</ThemedText>
-        <PerkList perks={PREMIUM_PERKS} tint={theme.accent} />
-      </ThemedView>
+          <ThemedView type="cardElevated" style={[styles.card, styles.premiumCard, { borderColor: theme.accent }]}>
+            <View style={styles.premiumBadge}>
+              <ThemedText type="small" themeColor="accentStrong">
+                RECOMENDADO · MÁXIMO VALOR
+              </ThemedText>
+            </View>
+            <ThemedText type="smallBold">Empresa / Persona Premium</ThemedText>
+            <PerkList perks={PREMIUM_PERKS} tint={theme.accent} />
+          </ThemedView>
+        </>
+      )}
 
       <PrimaryButton
-        label="Inscribir Empresa / Persona Premium"
+        label={PAGOS_HABILITADOS ? 'Inscribir Empresa / Persona Premium' : 'Inscribir mi empresa'}
         icon={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
         // TODO: navigate to company/premium enrollment flow (not built yet).
         onPress={onUpgrade}
@@ -95,7 +101,9 @@ export function Step4Success({ onUpgrade, onContinueBasic }: Step4SuccessProps) 
       />
 
       <ThemedText type="small" themeColor="textMuted" style={styles.centerText}>
-        Puedes cambiar de plan o registrar tu empresa en cualquier momento desde tu perfil.
+        {PAGOS_HABILITADOS
+          ? 'Puedes cambiar de plan o registrar tu empresa en cualquier momento desde tu perfil.'
+          : 'Puedes registrar tu empresa en cualquier momento desde tu perfil.'}
       </ThemedText>
     </View>
   );

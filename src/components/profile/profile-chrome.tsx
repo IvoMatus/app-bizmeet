@@ -8,6 +8,7 @@ import { useMemo } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
 import { ProfileIcon, type ProfileIconName } from '@/components/profile/profile-icons';
+import { PAGOS_HABILITADOS } from '@/constants/features';
 import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useTheme } from '@/hooks/use-theme';
@@ -93,12 +94,12 @@ type TabItem = { key: string; label: string; icon: ProfileIconName; dot?: boolea
 // "pago" necesita la empresa activa para armar su `href` (?companyId=), por eso se resuelve en
 // el componente en vez de quedar fijo acá — sin empresa activa todavía (cargando o sin empresas)
 // se deja sin `href` a propósito: el tab se ve pero no navega.
-const PROFILE_TABS: TabItem[] = [
+const PROFILE_TABS: TabItem[] = ([
   { key: 'perfil', label: 'Perfil', icon: 'person', href: '/perfil' },
   { key: 'invitaciones', label: 'Invitaciones', icon: 'mail-plus', href: '/perfil/invitaciones' },
   { key: 'pago', label: 'Pago', icon: 'card' },
   { key: 'notif', label: 'Notif.', icon: 'bell-outline', dot: true, href: '/perfil/notificaciones' },
-];
+] satisfies TabItem[]).filter((tab) => PAGOS_HABILITADOS || tab.key !== 'pago');
 
 /** Pestañas horizontales bajo el header. "Perfil" es la activa. */
 export function ProfileTabs({ activeKey = 'perfil' }: { activeKey?: string }) {

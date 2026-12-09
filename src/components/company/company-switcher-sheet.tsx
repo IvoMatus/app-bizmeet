@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge, TIPO_LABEL } from '@/components/company/company-card';
 import { toCompany } from '@/components/company/company-data';
 import { ThemedText } from '@/components/themed-text';
+import { PAGOS_HABILITADOS } from '@/constants/features';
 import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useTheme } from '@/hooks/use-theme';
@@ -72,7 +73,7 @@ export function CompanySwitcherSheet({ visible, onClose }: CompanySwitcherSheetP
                       <ThemedText type="small" style={{ color: theme.textMuted }}>
                         {TIPO_LABEL[company.tipo]} · {company.industry}
                       </ThemedText>
-                      {needsPayment && (
+                      {needsPayment && PAGOS_HABILITADOS && (
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={`Pagar plan de ${company.name}`}

@@ -6,6 +6,7 @@ import type { Company } from '@/components/company/company-data';
 import { ProfileIcon } from '@/components/profile/profile-icons';
 import { ThemedText } from '@/components/themed-text';
 import { EnterpriseLogo } from '@/components/ui/avatar';
+import { PAGOS_HABILITADOS } from '@/constants/features';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -77,16 +78,18 @@ export function CompanyCard({ company }: { company: Company }) {
 
       {/* Visible para cualquier miembro, no solo el titular: Vista Pagos filtra por rol adentro
           (RN-PAGOS — toda persona ve al menos sus propias compras). */}
-      <View style={styles.actionsRow}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Ver pagos de ${company.name}`}
-          onPress={() => router.push(`/perfil/pagos?companyId=${company.id}`, { withAnchor: true })}
-          style={({ pressed }) => [styles.secondaryButton, { backgroundColor: theme.surfaceInset, opacity: pressed ? 0.85 : 1 }]}>
-          <ProfileIcon name="card" color={theme.textMuted} width={14} height={11} />
-          <ThemedText style={[styles.secondaryLabel, { color: theme.textMuted }]}>Ver pagos</ThemedText>
-        </Pressable>
-      </View>
+      {PAGOS_HABILITADOS && (
+        <View style={styles.actionsRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Ver pagos de ${company.name}`}
+            onPress={() => router.push(`/perfil/pagos?companyId=${company.id}`, { withAnchor: true })}
+            style={({ pressed }) => [styles.secondaryButton, { backgroundColor: theme.surfaceInset, opacity: pressed ? 0.85 : 1 }]}>
+            <ProfileIcon name="card" color={theme.textMuted} width={14} height={11} />
+            <ThemedText style={[styles.secondaryLabel, { color: theme.textMuted }]}>Ver pagos</ThemedText>
+          </Pressable>
+        </View>
+      )}
 
       {company.isTitular && (
         <View style={styles.actionsRow}>

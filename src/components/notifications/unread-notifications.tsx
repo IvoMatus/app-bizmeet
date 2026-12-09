@@ -1,5 +1,6 @@
 import { useAuth } from '@clerk/expo';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 
 import { useAuthToken } from '@/hooks/use-auth-token';
 
@@ -12,8 +13,9 @@ const UnreadNotificationsContext = createContext<UnreadNotifications>({ unread: 
 /**
  * Badge de la campana (GET /notifications/unread-count), compartido por los topbars de Tabs y de
  * Perfil y por la vista Notificaciones, que lo actualiza con la respuesta de POST /notifications/read.
- * ponytail: se pide al iniciar sesión y al abrir Notificaciones; no hace polling ni push. Si hace
- * falta que se actualice solo, refrescar al volver la app a primer plano (AppState).
+ * Se pide al iniciar sesión, al abrir Notificaciones y cada vez que la app vuelve a primer plano.
+ * ponytail: sin polling ni push — con la app abierta no se entera de notificaciones nuevas hasta
+ * salir y volver; sumar push (expo-notifications ya está) si hace falta en vivo.
  */
 export function UnreadNotificationsProvider({ children }: { children: ReactNode }) {
   const getToken = useAuthToken();
@@ -22,12 +24,21 @@ export function UnreadNotificationsProvider({ children }: { children: ReactNode 
 
   useEffect(() => {
     if (!userId) return;
-    getToken()
-      .then((token) => (token ? fetchUnreadNotificationsCount(token) : 0))
-      .then(setUnread)
-      .catch(() => {
-        // Sin badge si falla: no bloquea nada.
-      });
+    // `stale`: una respuesta que llega después de cerrar sesión o cambiar de cuenta no pisa el badge.
+    let stale = false;
+    const refresh = () =>
+      getToken()
+        .then((token) => (token ? fetchUnreadNotificationsCount(token) : 0))
+        .then((count) => !stale && setUnread(count))
+        .catch(() => {
+          // Sin badge si falla: no bloquea nada.
+        });
+    refresh();
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && refresh());
+    return () => {
+      stale = true;
+      sub.remove();
+    };
   }, [userId, getToken]);
 
   // Sin sesión no hay badge (evita mostrar el de la cuenta anterior hasta que llegue el nuevo).

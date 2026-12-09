@@ -26,6 +26,7 @@ import {
 } from '@/components/team/team-data';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { PAGOS_HABILITADOS } from '@/constants/features';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -205,7 +206,11 @@ export default function EquipoScreen() {
 
           <InviteFormCard
             disabled={atLimit}
-            disabledReason="Alcanzaste el límite de cupos de tu plan. Libera un cupo o mejora tu plan para invitar a más colaboradores."
+            disabledReason={
+              PAGOS_HABILITADOS
+                ? 'Alcanzaste el límite de cupos de tu plan. Libera un cupo o mejora tu plan para invitar a más colaboradores.'
+                : 'Alcanzaste el límite de cupos de tu plan. Libera un cupo para invitar a más colaboradores.'
+            }
             onInvite={handleInvite}
           />
 
