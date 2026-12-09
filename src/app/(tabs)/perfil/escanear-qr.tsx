@@ -7,12 +7,12 @@ import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BenefitButton } from '@/components/benefits/shared/benefit-button';
-import { AvatarSlot } from '@/components/messages/conversation-avatar';
 import { personaLine, type ConversationParams } from '@/components/messages/messages-data';
 import { DetailHeader } from '@/components/navigation/detail-header';
 import { StatusPill } from '@/components/profile/profile-primitives';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { PersonAvatar } from '@/components/ui/avatar';
 import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useAuthToken } from '@/hooks/use-auth-token';
@@ -160,7 +160,7 @@ function Scanner({ camera }: { camera: typeof import('expo-camera') }) {
           accessible
           accessibilityLabel={[view.persona.nombre, view.persona.cargo, view.empresa.name, view.empresa.verified ? 'verificada' : null].filter(Boolean).join(', ')}
           style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]}>
-          <AvatarSlot uri={view.persona.fotoUrl} size={88} icon="person" />
+          <PersonAvatar uri={view.persona.fotoUrl} size={88} />
           <View style={styles.identity}>
             <ThemedText type="h3" style={{ color: theme.textPrimary, textAlign: 'center' }}>
               {view.persona.nombre ?? 'Miembro de BizMeet'}

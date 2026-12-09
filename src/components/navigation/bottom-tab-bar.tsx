@@ -4,9 +4,9 @@ import { useEffect, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AvatarSlot } from '@/components/messages/conversation-avatar';
 import { ProfileIcon, type ProfileIconName } from '@/components/profile/profile-icons';
 import { ThemedText } from '@/components/themed-text';
+import { EnterpriseLogo } from '@/components/ui/avatar';
 import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { confirmExitIfNeeded } from '@/hooks/use-discard-guard';
@@ -85,7 +85,7 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
               style={styles.item}>
               {item.key === '(company)' ? (
                 <View style={[styles.circle, { backgroundColor: theme.buttonDark }]}>
-                  <AvatarSlot uri={companyLogo} size={30} icon="company" />
+                  <EnterpriseLogo uri={companyLogo} size={30} round />
                   <View style={[styles.badge, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]} />
                 </View>
               ) : item.key === 'perfil' ? (

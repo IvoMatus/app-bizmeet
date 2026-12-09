@@ -8,6 +8,7 @@ export type Company = {
   tipo: 'CLUB' | 'CLIENTE' | 'PARTNER';
   planType: CompanyPlanCode;
   verified: boolean;
+  logoUrl: string | null;
   roleBadge: { label: string; icon: CompanyIconName };
   /** Solo el titular (rol ADMINISTRADOR) puede editar la empresa o gestionar su equipo. */
   isTitular: boolean;
@@ -24,6 +25,7 @@ export function toCompany({ company, rol }: MyCompany): Company {
     tipo: company.tipo,
     planType: company.plan,
     verified: company.verified,
+    logoUrl: company.logoUrl,
     roleBadge: isTitular ? { label: 'Titular · Admin', icon: 'titular-badge' } : { label: 'Invitado', icon: 'role-badge' },
     isTitular,
     estado: company.estado,

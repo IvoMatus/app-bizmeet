@@ -1,10 +1,10 @@
 import { SymbolView } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 
-import { AvatarSlot } from '@/components/messages/conversation-avatar';
 import { FileAttachmentCard, fileMeta } from '@/components/messages/file-attachment-card';
 import { PostAttachmentGallery } from '@/components/post/post-attachment-gallery';
 import { ThemedText } from '@/components/themed-text';
+import { PersonAvatar } from '@/components/ui/avatar';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { AdjuntoMensaje, MensajeView } from '@/utils/api';
@@ -78,7 +78,7 @@ export function MessageBubble({ message, mine, read, fotoUrl, autorNombre, onDow
         if (doc) onDownload(doc);
       }}
       style={[styles.row, mine && styles.rowMine]}>
-      {!mine && <AvatarSlot uri={fotoUrl} size={28} icon="person" />}
+      {!mine && <PersonAvatar uri={fotoUrl} size={28} />}
       <View
         style={[
           styles.bubble,

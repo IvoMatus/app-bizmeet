@@ -7,13 +7,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthToken } from '@/hooks/use-auth-token';
 
 import { ContactButton } from '@/components/messages/contact-button';
-import { AvatarSlot } from '@/components/messages/conversation-avatar';
 import { PostAttachmentGallery } from '@/components/post/post-attachment-gallery';
 import { POST_TYPE_LABEL, timeAgo } from '@/components/post/post-data';
 import { ImpactMetricsGrid, PostChannelsCard } from '@/components/post/post-extras';
 import { rubroNombre, useRubrosCatalog } from '@/components/post/use-rubros-catalog';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { EnterpriseLogo } from '@/components/ui/avatar';
 import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useTheme } from '@/hooks/use-theme';
@@ -154,7 +154,7 @@ export default function PublicacionDetalleScreen() {
             onPress={() => router.push(`/empresa/${post.companyId}`)}
             style={[styles.card, styles.authorCard, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
             {post.empresa?.logoUrl ? (
-              <AvatarSlot uri={post.empresa.logoUrl} size={44} icon="company" />
+              <EnterpriseLogo uri={post.empresa.logoUrl} size={44} round />
             ) : (
               <View style={[styles.authorIcon, { backgroundColor: theme.surfaceInset, borderColor: theme.surfaceBorder }]}>
                 <SymbolView tintColor={theme.textMuted} name={{ ios: 'building.2', android: 'business', web: 'business' }} size={18} />

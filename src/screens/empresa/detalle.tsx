@@ -10,7 +10,6 @@ import { PLAN_LABEL } from '@/components/company/company-card';
 import { CompanyIcon } from '@/components/company/company-icons';
 import { DOCUMENT_TYPE_LABEL } from '@/components/company/kyb-documents-field';
 import { ContactButton } from '@/components/messages/contact-button';
-import { AvatarSlot } from '@/components/messages/conversation-avatar';
 import { PostCard } from '@/components/post/post-card';
 import { SocialGlyph } from '@/components/post/post-extras';
 import { SocialIcon } from '@/components/post/social-icons';
@@ -20,6 +19,7 @@ import { StatusPill } from '@/components/profile/profile-primitives';
 import { RegisterHeader } from '@/components/register/register-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { EnterpriseLogo, PersonAvatar } from '@/components/ui/avatar';
 import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useTheme } from '@/hooks/use-theme';
@@ -188,7 +188,7 @@ function TeamSection({ company, viewerCompanyId }: SectionProps) {
       <View style={styles.rows}>
         {people.map((persona) => (
           <View key={persona.userId} style={[styles.personRow, { backgroundColor: theme.surfaceInset }]}>
-            <AvatarSlot uri={null} size={48} icon="person" />
+            <PersonAvatar uri={null} size={48} />
             <View style={styles.personText}>
               <ThemedText type="smallBold" numberOfLines={2} style={{ color: theme.textPrimary }}>
                 {persona.nombre ?? 'Miembro del equipo'}
@@ -220,7 +220,7 @@ function PublicCompanyDetail({ company, viewerCompanyId }: SectionProps) {
     <ScrollView contentContainerStyle={[styles.content, styles.publicContent]}>
       <View style={cardStyle}>
         <View style={styles.identityTop}>
-          <AvatarSlot uri={company.logoUrl} size={64} radius={12} icon="company" />
+          <EnterpriseLogo uri={company.logoUrl} size={64} />
           {company.verified && <StatusPill variant="success" label="Verificada" />}
         </View>
         <View style={styles.identityText}>
@@ -364,7 +364,7 @@ export default function EmpresaDetalleScreen() {
         {company && !company.esMiembro && !(viewerCompanyId && isPublicView(company)) && (
           <ScrollView contentContainerStyle={[styles.content, styles.publicContent]}>
             <View style={[styles.card, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
-              <AvatarSlot uri={null} size={64} radius={12} icon="company" />
+              <EnterpriseLogo uri={null} size={64} />
               <ThemedText type="h2" accessibilityRole="header" style={{ color: theme.textPrimary }}>
                 {company.name}
               </ThemedText>
@@ -378,7 +378,10 @@ export default function EmpresaDetalleScreen() {
         {company?.esMiembro && (
           <ScrollView contentContainerStyle={styles.content}>
             <View style={[styles.card, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
-              <ThemedText style={[styles.name, { color: theme.textPrimary }]}>{company.name}</ThemedText>
+              <View style={styles.memberHeader}>
+                <EnterpriseLogo uri={company.logoUrl} size={64} />
+                <ThemedText style={[styles.name, styles.flexShrink, { color: theme.textPrimary }]}>{company.name}</ThemedText>
+              </View>
               {/* Miembro: siempre hay al menos el badge de plan (la ficha ajena va en PublicCompanyDetail). */}
               {company.esMiembro && (
                 <View style={styles.badgeRow}>
@@ -567,6 +570,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     borderRadius: 9999,
     borderWidth: 1,
+  },
+  memberHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
   },
   name: {
     fontSize: 20,

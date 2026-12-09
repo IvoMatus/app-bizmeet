@@ -3,13 +3,13 @@ import { SymbolView } from 'expo-symbols';
 import { useState, type ComponentProps } from 'react';
 import { Pressable, StyleSheet, View, type TextLayoutEventData, type ViewStyle } from 'react-native';
 
-import { AvatarSlot } from '@/components/messages/conversation-avatar';
 import { POST_TYPE_LABEL, timeAgo } from '@/components/post/post-data';
 import { PostMediaHero } from '@/components/post/post-attachments';
 import { rubroNombre } from '@/components/post/use-rubros-catalog';
 import { StatusPill, useStatusPalette, type StatusVariant } from '@/components/profile/profile-primitives';
 import { ThemedText } from '@/components/themed-text';
 import { SkeletonBlock, skeletonLine } from '@/components/ui/skeleton';
+import { EnterpriseLogo } from '@/components/ui/avatar';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { PostSinDetalleView, PostView, Rubro } from '@/utils/api';
@@ -156,7 +156,7 @@ export function PostCard({ post, rubros }: { post: PostView; rubros: Rubro[] | n
       ]}>
       <View style={styles.author}>
         {post.empresa?.logoUrl ? (
-          <AvatarSlot uri={post.empresa.logoUrl} size={40} radius={12} icon="company" />
+          <EnterpriseLogo uri={post.empresa.logoUrl} size={40} />
         ) : (
           <View style={[styles.avatar, { backgroundColor: palette.bg, borderColor: palette.border }]}>
             <SymbolView tintColor={palette.fg} name={{ ios: 'building.2', android: 'business', web: 'business' }} size={17} />

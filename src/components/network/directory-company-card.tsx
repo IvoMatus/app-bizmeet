@@ -2,10 +2,10 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CompanyIcon } from '@/components/company/company-icons';
-import { AvatarSlot } from '@/components/messages/conversation-avatar';
 import { StatusPill } from '@/components/profile/profile-primitives';
 import { ThemedText } from '@/components/themed-text';
 import { SkeletonBlock, skeletonLine } from '@/components/ui/skeleton';
+import { EnterpriseLogo } from '@/components/ui/avatar';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { CompanyPublicView } from '@/utils/api';
@@ -20,7 +20,7 @@ export function DirectoryCompanyCard({ company }: { company: CompanyPublicView }
   return (
     <View style={[styles.card, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
       <View style={styles.topRow}>
-        <AvatarSlot uri={company.logoUrl} size={48} radius={12} icon="company" />
+        <EnterpriseLogo uri={company.logoUrl} size={48} />
         <View style={styles.headerText}>
           <ThemedText numberOfLines={2} style={[styles.name, { color: theme.textPrimary }]}>
             {company.name}

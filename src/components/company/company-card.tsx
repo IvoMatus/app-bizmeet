@@ -5,6 +5,7 @@ import { CompanyIcon } from '@/components/company/company-icons';
 import type { Company } from '@/components/company/company-data';
 import { ProfileIcon } from '@/components/profile/profile-icons';
 import { ThemedText } from '@/components/themed-text';
+import { EnterpriseLogo } from '@/components/ui/avatar';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -48,13 +49,16 @@ export function CompanyCard({ company }: { company: Company }) {
 
   return (
     <View style={[styles.card, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
-      <View style={styles.headerText}>
-        <ThemedText style={[styles.name, { color: theme.textPrimary }]} numberOfLines={2}>
-          {company.name}
-        </ThemedText>
-        <View style={styles.badgeRow}>
-          {company.verified && <Badge icon="verified-check" label="Verificado" bg={theme.seekIconSoft} fg={theme.success} />}
-          <Badge icon={company.roleBadge.icon} label={company.roleBadge.label} bg={theme.buttonDark} fg={theme.accent} />
+      <View style={styles.topRow}>
+        <EnterpriseLogo uri={company.logoUrl} size={48} />
+        <View style={styles.headerText}>
+          <ThemedText style={[styles.name, { color: theme.textPrimary }]} numberOfLines={2}>
+            {company.name}
+          </ThemedText>
+          <View style={styles.badgeRow}>
+            {company.verified && <Badge icon="verified-check" label="Verificado" bg={theme.seekIconSoft} fg={theme.success} />}
+            <Badge icon={company.roleBadge.icon} label={company.roleBadge.label} bg={theme.buttonDark} fg={theme.accent} />
+          </View>
         </View>
       </View>
 
@@ -115,7 +119,13 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.three,
   },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.three,
+  },
   headerText: {
+    flex: 1,
     gap: Spacing.two,
   },
   name: {
