@@ -14,28 +14,43 @@ export function AttachmentThumbnail({
   onRemove,
   onRetry,
 }: {
-  attachment: PostAttachment;
+  // Lo usa también el dock del chat (sin `tipo`): sin `tipo` se trata como foto.
+  attachment: Pick<PostAttachment, 'uri' | 'key' | 'status' | 'error'> & Partial<Pick<PostAttachment, 'tipo' | 'durationMs'>>;
   isMain: boolean;
   onRemove: () => void;
   onRetry: () => void;
 }) {
   const theme = useTheme();
   const overlayBg = theme.screenOverlay;
+  const isVideo = attachment.tipo === 'VIDEO';
+  const noun = isVideo ? 'video' : 'foto';
 
   return (
     <View style={styles.slot}>
-      <Image source={{ uri: attachment.uri }} style={styles.image} />
+      {isVideo ? (
+        // RN Image no dibuja un fotograma de un video local: ícono + duración.
+        <View style={[styles.image, styles.overlay, { backgroundColor: theme.buttonDark }]}>
+          <SymbolView tintColor={theme.onButtonDark} name={{ ios: 'video.fill', android: 'videocam', web: 'videocam' }} size={24} />
+          {attachment.durationMs != null && (
+            <ThemedText type="small" style={{ color: theme.onButtonDark, fontSize: 11 }}>
+              {formatDuration(attachment.durationMs)}
+            </ThemedText>
+          )}
+        </View>
+      ) : (
+        <Image source={{ uri: attachment.uri }} style={styles.image} />
+      )}
 
       {attachment.status === 'uploading' && (
         <View style={[styles.image, styles.overlay, { backgroundColor: overlayBg }]}>
-          <ActivityIndicator color={theme.accent} accessibilityLabel="Subiendo foto" />
+          <ActivityIndicator color={theme.accent} accessibilityLabel={`Subiendo ${noun}`} />
         </View>
       )}
 
       {attachment.status === 'error' && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Reintentar subir foto"
+          accessibilityLabel={`Reintentar subir ${noun}`}
           accessibilityHint={attachment.error}
           onPress={onRetry}
           style={[styles.image, styles.overlay, { backgroundColor: overlayBg }]}>
@@ -56,7 +71,7 @@ export function AttachmentThumbnail({
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Eliminar foto"
+        accessibilityLabel={`Eliminar ${noun}`}
         onPress={onRemove}
         hitSlop={12}
         style={[styles.removeButton, { backgroundColor: theme.error }]}>
@@ -64,6 +79,12 @@ export function AttachmentThumbnail({
       </Pressable>
     </View>
   );
+}
+
+/** 42000 → "0:42". */
+function formatDuration(ms: number): string {
+  const total = Math.round(ms / 1000);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
 const styles = StyleSheet.create({

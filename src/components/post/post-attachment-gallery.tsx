@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
-import { FlatList, Linking, Pressable, StyleSheet, View, type LayoutChangeEvent, type NativeSyntheticEvent, type NativeScrollEvent } from 'react-native';
+import { FlatList, StyleSheet, View, type LayoutChangeEvent, type NativeSyntheticEvent, type NativeScrollEvent } from 'react-native';
 
+import { PostVideo } from '@/components/post/post-video';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -27,23 +28,12 @@ function AttachmentSlide({ adjunto, index, total, width, height }: { adjunto: Ad
     );
   }
 
+  if (adjunto.tipo === 'VIDEO') return <PostVideo url={adjunto.url} style={[styles.slide, { width, height }]} />;
+
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={adjunto.tipo === 'VIDEO' ? 'Reproducir video adjunto' : 'Adjunto'}
-      disabled={!adjunto.url}
-      onPress={() => adjunto.url && Linking.openURL(adjunto.url)}
-      style={[styles.slide, styles.placeholder, { width, height, backgroundColor: theme.surfaceInset, borderColor: theme.surfaceBorder }]}>
-      <SymbolView
-        tintColor={theme.textMuted}
-        name={{
-          ios: adjunto.tipo === 'VIDEO' ? 'play.fill' : 'photo',
-          android: adjunto.tipo === 'VIDEO' ? 'play_arrow' : 'image',
-          web: adjunto.tipo === 'VIDEO' ? 'play_arrow' : 'image',
-        }}
-        size={36}
-      />
-    </Pressable>
+    <View style={[styles.slide, styles.placeholder, { width, height, backgroundColor: theme.surfaceInset, borderColor: theme.surfaceBorder }]}>
+      <SymbolView tintColor={theme.textMuted} name={{ ios: 'photo', android: 'image', web: 'image' }} size={36} />
+    </View>
   );
 }
 

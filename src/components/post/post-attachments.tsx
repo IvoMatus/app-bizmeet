@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { PostVideo } from '@/components/post/post-video';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -12,9 +13,8 @@ import type { AdjuntoView } from '@/utils/api';
  * Hero de media de la tarjeta del muro (Figma 2043:1778): solo el **primer** adjunto, a ancho
  * completo 16:9, con "+N" si hay más. La galería completa con swipe vive en el detalle
  * (`PostAttachmentGallery`) — no se reusa acá porque es un FlatList horizontal dentro del
- * FlatList del feed. Imagen vía `expo-image`; video sin librería de reproducción instalada, así
- * que muestra un placeholder "play" que abre el archivo afuera vía `Linking`.
- * ponytail: sin expo-video, abrir afuera cubre el caso; sumar reproducción inline si se pide.
+ * FlatList del feed. Imagen vía `expo-image`; video con `PostVideo`: portada liviana, y el
+ * reproductor se monta recién al tocarla (nada de reproductores ni autoplay dentro del muro).
  * RN-PUB-06: sin adjuntos (p.ej. vista SIN_DETALLE) no renderiza nada.
  */
 export function PostMediaHero({ adjuntos }: { adjuntos: AdjuntoView[] }) {
@@ -35,23 +35,12 @@ export function PostMediaHero({ adjuntos }: { adjuntos: AdjuntoView[] }) {
           contentFit="cover"
           onError={(event) => console.warn('[post][diag] <Image> no pudo cargar', first.url, event.error)}
         />
+      ) : first.tipo === 'VIDEO' ? (
+        <PostVideo url={first.url} style={StyleSheet.absoluteFill} />
       ) : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={first.tipo === 'VIDEO' ? 'Reproducir video adjunto' : 'Adjunto'}
-          disabled={!first.url}
-          onPress={() => first.url && Linking.openURL(first.url)}
-          style={styles.placeholder}>
-          <SymbolView
-            tintColor={theme.textMuted}
-            name={{
-              ios: first.tipo === 'VIDEO' ? 'play.fill' : 'photo',
-              android: first.tipo === 'VIDEO' ? 'play_arrow' : 'image',
-              web: first.tipo === 'VIDEO' ? 'play_arrow' : 'image',
-            }}
-            size={36}
-          />
-        </Pressable>
+        <View style={styles.placeholder}>
+          <SymbolView tintColor={theme.textMuted} name={{ ios: 'photo', android: 'image', web: 'image' }} size={36} />
+        </View>
       )}
       {extra > 0 && (
         <View style={[styles.moreBadge, { backgroundColor: theme.mediaScrim }]} accessibilityLabel={`${extra} adjuntos más`}>

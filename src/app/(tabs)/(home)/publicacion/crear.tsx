@@ -13,7 +13,7 @@ import { AttachmentThumbnail } from '@/components/post/attachment-thumbnail';
 import { POST_TYPE_CHIPS, type PostTypeChip } from '@/components/post/post-data';
 import { ImpactMetricsEditor, SocialMediaSelector, type ImpactMetricsValues } from '@/components/post/post-extras-fields';
 import { useCompanyBlocked } from '@/components/post/use-company-blocked';
-import { usePostAttachments } from '@/components/post/use-post-attachments';
+import { MAX_ATTACHMENTS, MAX_VIDEO_SECONDS, usePostAttachments, type PostAttachment } from '@/components/post/use-post-attachments';
 import { useRubrosCatalog } from '@/components/post/use-rubros-catalog';
 import { PrimaryButton } from '@/components/register/primary-button';
 import { showAlert } from '@/components/ui/app-alert';
@@ -25,8 +25,6 @@ import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useTheme } from '@/hooks/use-theme';
 import { createPost, fetchPostQuota, type AdjuntoView, type PostQuotaView, type Rubro, type SocialMediaKey } from '@/utils/api';
-
-const MAX_PHOTOS = 3;
 
 type CreatePostForm = ImpactMetricsValues & {
   title: string;
@@ -213,24 +211,35 @@ function IndustrySelector({
 type MediaTab = 'FOTOS' | 'VIDEO';
 
 /** Sección "Activos Multimedia" (Figma 2043:1204): tabs Fotos/Video, dropzone + miniaturas.
- * El tab "Video" queda deshabilitado con badge "Próximamente" — el picker completo (MP4/MOV
- * ≤50MB, `tipo: 'VIDEO'` en `uploadPostMedia`) ya está soportado por la API, pero no entra en
- * el alcance de este ticket. */
+ * La API admite hasta MAX_ATTACHMENTS adjuntos por publicación, de los cuales 1 video. */
 function MediaSection({
   attachments,
   add,
+  addVideo,
   remove,
   retry,
-  doneCount,
 }: {
-  attachments: ReturnType<typeof usePostAttachments>['attachments'];
+  attachments: PostAttachment[];
   add: () => void;
+  addVideo: (source: 'library' | 'camera') => void;
   remove: (uri: string) => void;
   retry: (uri: string) => void;
-  doneCount: number;
 }) {
   const theme = useTheme();
   const [mediaTab, setMediaTab] = useState<MediaTab>('FOTOS');
+  const photos = attachments.filter((a) => a.tipo === 'IMAGEN');
+  const video = attachments.find((a) => a.tipo === 'VIDEO');
+  const full = attachments.length >= MAX_ATTACHMENTS;
+  const doneCount = attachments.filter((a) => a.status === 'done').length;
+  const thumbnail = (attachment: PostAttachment, isMain: boolean) => (
+    <AttachmentThumbnail
+      key={attachment.uri}
+      attachment={attachment}
+      isMain={isMain}
+      onRemove={() => remove(attachment.uri)}
+      onRetry={() => retry(attachment.uri)}
+    />
+  );
 
   return (
     <View style={styles.field}>
@@ -241,7 +250,7 @@ function MediaSection({
         </View>
         <View style={[styles.loadedBadge, { backgroundColor: theme.successSurface }]}>
           <ThemedText type="small" style={{ color: theme.eyebrow, fontWeight: '700' }}>
-            {doneCount}/{MAX_PHOTOS} Cargado
+            {doneCount}/{MAX_ATTACHMENTS} Cargado
           </ThemedText>
         </View>
       </View>
@@ -251,33 +260,42 @@ function MediaSection({
         value={mediaTab}
         onChange={setMediaTab}
         options={[
-          { value: 'FOTOS', label: `Fotos (máx. ${MAX_PHOTOS})` },
-          { value: 'VIDEO', label: 'Video (máx. 1)', badge: 'Próximamente' },
+          { value: 'FOTOS', label: `Fotos (máx. ${MAX_ATTACHMENTS})` },
+          { value: 'VIDEO', label: 'Video (máx. 1)' },
         ]}
       />
 
       {mediaTab === 'FOTOS' ? (
         <>
-          {attachments.length < MAX_PHOTOS && <AttachmentDropzone onPress={add} />}
-          {attachments.length > 0 && (
-            <View style={styles.photoGrid}>
-              {attachments.map((attachment, index) => (
-                <AttachmentThumbnail
-                  key={attachment.uri}
-                  attachment={attachment}
-                  isMain={index === 0}
-                  onRemove={() => remove(attachment.uri)}
-                  onRetry={() => retry(attachment.uri)}
-                />
-              ))}
-            </View>
-          )}
+          {!full && <AttachmentDropzone onPress={add} />}
+          {photos.length > 0 && <View style={styles.photoGrid}>{photos.map((photo, index) => thumbnail(photo, index === 0))}</View>}
         </>
+      ) : video ? (
+        <View style={styles.photoGrid}>{thumbnail(video, false)}</View>
+      ) : full ? (
+        <ThemedText type="small" style={{ color: theme.textMuted }}>
+          Ya tienes {MAX_ATTACHMENTS} adjuntos: quita una foto para agregar un video.
+        </ThemedText>
       ) : (
-        <View style={[styles.videoPlaceholder, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
-          <ThemedText type="small" style={{ color: theme.textMuted, textAlign: 'center' }}>
-            La carga de video estará disponible próximamente.
-          </ThemedText>
+        <View style={styles.videoOptions}>
+          <AttachmentDropzone
+            style={styles.videoOption}
+            onPress={() => addVideo('library')}
+            title="Elegir de la galería"
+            caption={`MP4 o MOV · hasta ${MAX_VIDEO_SECONDS} s y 50 MB`}
+            accessibilityLabel="Elegir video de la galería"
+            accessibilityHint="Abre la galería para elegir un video"
+            icon={{ ios: 'film', android: 'video_library', web: 'video_library' }}
+          />
+          <AttachmentDropzone
+            style={styles.videoOption}
+            onPress={() => addVideo('camera')}
+            title="Grabar video"
+            caption={`Hasta ${MAX_VIDEO_SECONDS} s`}
+            accessibilityLabel="Grabar video"
+            accessibilityHint="Abre la cámara para grabar un video"
+            icon={{ ios: 'video.fill', android: 'videocam', web: 'videocam' }}
+          />
         </View>
       )}
     </View>
@@ -298,10 +316,8 @@ export default function CrearPublicacionScreen() {
   const { companies } = useActiveCompany();
   const companySocialMedia = companies?.find((m) => m.company.id === companyId)?.company.socialMedia;
   const [selectedType, setSelectedType] = useState<PostTypeChip>(POST_TYPE_CHIPS[0]);
-  const { attachments, add: addPhoto, remove: removePhoto, retry: retryPhoto, uploading: photosUploading } = usePostAttachments(
-    companyId,
-    MAX_PHOTOS
-  );
+  const { attachments, add: addPhoto, addVideo, remove: removeAttachment, retry: retryAttachment, uploading } =
+    usePostAttachments(companyId);
   const [submitting, setSubmitting] = useState(false);
   const { isDirty: formIsDirty } = useFormState({ control });
   const allowExit = useDiscardGuard(formIsDirty || attachments.length > 0, {
@@ -315,14 +331,16 @@ export default function CrearPublicacionScreen() {
 
   const typeQuota = quota?.cupos[selectedType.tipo];
   const outOfQuota = typeQuota ? !typeQuota.permitida || typeQuota.saldo <= 0 : false;
-  const canPublish = !outOfQuota && !!quota && !quotaError && !blocked && !photosUploading;
+  const canPublish = !outOfQuota && !!quota && !quotaError && !blocked && !uploading;
 
   function onSubmit(data: CreatePostForm) {
     if (!canPublish || submitting) return;
     setSubmitting(true);
+    // Fotos primero: el muro muestra el primer adjunto como portada y el video no trae miniatura.
     const adjuntos: AdjuntoView[] = attachments
       .filter((a): a is typeof a & { key: string } => a.status === 'done' && a.key !== null)
-      .map((a) => ({ tipo: 'IMAGEN', key: a.key }));
+      .sort((a, b) => Number(a.tipo === 'VIDEO') - Number(b.tipo === 'VIDEO'))
+      .map((a) => ({ tipo: a.tipo, key: a.key }));
     getToken()
       .then((token) => {
         if (!token) throw new Error('No se pudo obtener la sesión.');
@@ -403,13 +421,7 @@ export default function CrearPublicacionScreen() {
           <TypeSelector selected={selectedType} onSelect={setSelectedType} />
           <QuotaBadge chip={selectedType} quota={quota} error={quotaError} onRetry={reloadQuota} />
 
-          <MediaSection
-            attachments={attachments}
-            add={addPhoto}
-            remove={removePhoto}
-            retry={retryPhoto}
-            doneCount={attachments.filter((a) => a.status === 'done').length}
-          />
+          <MediaSection attachments={attachments} add={addPhoto} addVideo={addVideo} remove={removeAttachment} retry={retryAttachment} />
 
           <ThemedText type="smallBold">Especificaciones</ThemedText>
           <FormInput control={control} name="title" label="Título*" placeholder="Ej. Ofrezco servicio de auditoría" rules={{ required: 'Requerido' }} />
@@ -443,8 +455,8 @@ export default function CrearPublicacionScreen() {
                   ? 'Empresa bloqueada'
                   : outOfQuota
                     ? 'Sin cupo disponible'
-                    : photosUploading
-                      ? 'Subiendo fotos…'
+                    : uploading
+                      ? 'Subiendo archivos…'
                       : 'Publicar'
             }
             onPress={handleSubmit(onSubmit)}
@@ -535,13 +547,12 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     marginTop: Spacing.two,
   },
-  videoPlaceholder: {
-    minHeight: 100,
-    borderWidth: 1,
-    borderRadius: Spacing.two,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: Spacing.three,
+  videoOptions: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+  },
+  videoOption: {
+    flex: 1,
   },
   footer: {
     padding: Spacing.three,
