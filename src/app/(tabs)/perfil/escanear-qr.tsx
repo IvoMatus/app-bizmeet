@@ -17,7 +17,7 @@ import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useAuthToken } from '@/hooks/use-auth-token';
 import { useTheme } from '@/hooks/use-theme';
-import { fetchContactQr, type ContactQrView } from '@/utils/api';
+import { cargoTexto, fetchContactQr, type ContactQrView } from '@/utils/api';
 
 // ponytail: en dev expo-router evalúa TODAS las rutas al arrancar y expo-camera exige su módulo
 // nativo al importarse: con un APK/dev client previo a expo-camera se caía la app entera. Pasar a
@@ -158,7 +158,7 @@ function Scanner({ camera }: { camera: typeof import('expo-camera') }) {
       <View style={styles.centeredBlock}>
         <View
           accessible
-          accessibilityLabel={[view.persona.nombre, view.persona.cargo, view.empresa.name, view.empresa.verified ? 'verificada' : null].filter(Boolean).join(', ')}
+          accessibilityLabel={[view.persona.nombre, cargoTexto(view.persona.cargo), view.empresa.name, view.empresa.verified ? 'verificada' : null].filter(Boolean).join(', ')}
           style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]}>
           <PersonAvatar uri={view.persona.fotoUrl} size={88} />
           <View style={styles.identity}>
@@ -167,7 +167,7 @@ function Scanner({ camera }: { camera: typeof import('expo-camera') }) {
             </ThemedText>
             {!!view.persona.cargo && (
               <ThemedText type="small" style={{ color: theme.textMuted, textAlign: 'center' }}>
-                {view.persona.cargo}
+                {cargoTexto(view.persona.cargo)}
               </ThemedText>
             )}
           </View>

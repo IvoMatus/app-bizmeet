@@ -1,4 +1,4 @@
-import type { CompanyInvitationView, MiembroView, RolEmpresa } from '@/utils/api';
+import type { Cargo, CompanyInvitationView, MiembroView, RolEmpresa } from '@/utils/api';
 
 /** Roles reales de empresa (ver `api.ts`/`permission-engine.ts`). El Figma original mockeaba
  * roles de negocio (Comercial/Operativo/Financiero/Observador) que el backend no tiene. */
@@ -31,8 +31,8 @@ export type Owner = {
   id: string;
   name: string;
   title: string;
-  /** Cargo en la empresa (CEO, CTO…), no el rol de permisos. */
-  cargo: string | null;
+  /** Cargo en la empresa (Gerente · Finanzas), no el rol de permisos. */
+  cargo: Cargo | null;
 };
 
 export type ConfirmedMember = {
@@ -40,7 +40,7 @@ export type ConfirmedMember = {
   status: 'confirmed';
   name: string;
   role: string;
-  cargo: string | null;
+  cargo: Cargo | null;
 };
 
 export type PendingMember = {
@@ -48,7 +48,7 @@ export type PendingMember = {
   status: 'pending';
   email: string;
   role: string;
-  cargo: string | null;
+  cargo: Cargo | null;
 };
 
 export type TeamMember = ConfirmedMember | PendingMember;

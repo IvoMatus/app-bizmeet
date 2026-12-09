@@ -7,7 +7,7 @@ import { useAuthToken } from '@/hooks/use-auth-token';
 
 import { RegisterHeader } from '@/components/register/register-header';
 import { showAlert } from '@/components/ui/app-alert';
-import { CargoEditor } from '@/components/team/cargo-select';
+import { CargoEditor, cargoDefaults, resolveCargo } from '@/components/team/cargo-select';
 import {
   InviteFormCard,
   MemberCard,
@@ -37,6 +37,8 @@ import {
   removeCompanyMember,
   updateCompanyMemberCargo,
   updateCompanyMemberRole,
+  type Cargo,
+  type CargoInput,
   type RolEmpresa,
 } from '@/utils/api';
 
@@ -114,8 +116,8 @@ export default function EquipoScreen() {
   const withTokenAlert = (action: (token: string) => Promise<void>, failTitle: string) =>
     withToken(action).catch((e: Error) => showAlert(failTitle, e.message));
 
-  const handleInvite = (correo: string, rol: RolEmpresa, cargo: string | null) =>
-    withToken((token) => inviteCompanyMember(companyId, correo, rol, cargo, token).then(() => undefined));
+  const handleInvite = (correo: string, rol: RolEmpresa, cargo: CargoInput) =>
+    withToken((token) => inviteCompanyMember(companyId, correo, rol, cargo, token));
 
   const handleResend = (member: PendingMember) =>
     withTokenAlert(
@@ -125,7 +127,7 @@ export default function EquipoScreen() {
           companyId,
           member.email,
           member.role === ROLE_LABEL.ADMINISTRADOR ? 'ADMINISTRADOR' : 'INVITADO',
-          member.cargo,
+          resolveCargo(cargoDefaults(member.cargo)),
           token,
         );
       },
@@ -139,7 +141,7 @@ export default function EquipoScreen() {
     withTokenAlert((token) => removeCompanyMember(companyId, member.id, token), 'No se pudo quitar al colaborador');
 
   /** Editor inline del cargo de `userId` si está abierto; el error lo muestra un alert y el editor queda abierto. */
-  const cargoEditorFor = (userId: string, current: string | null) =>
+  const cargoEditorFor = (userId: string, current: Cargo | null) =>
     editingCargoOf === userId ? (
       <CargoEditor
         current={current}

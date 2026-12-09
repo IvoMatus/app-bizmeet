@@ -11,7 +11,7 @@ import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useAuthToken } from '@/hooks/use-auth-token';
 import { useTheme } from '@/hooks/use-theme';
-import { previewConversation, type PreviewConversation } from '@/utils/api';
+import { previewConversation, type Cargo, type PreviewConversation } from '@/utils/api';
 
 const NO_QUOTA = 'Sin cupos de conversación este mes.';
 
@@ -19,7 +19,7 @@ type ContactButtonProps = {
   destinatario: { userId: string; companyId: string };
   /** Cabecera de la conversación nueva: todavía no hay GET de mensajes que la traiga. */
   empresa: { name: string; verified: boolean };
-  persona: { nombre: string | null; cargo?: string | null; fotoUrl?: string | null };
+  persona: { nombre: string | null; cargo?: Cargo | null; fotoUrl?: string | null };
   /** Botón chico dentro de la fila de una persona (Equipo de la ficha de empresa). */
   compact?: boolean;
 };

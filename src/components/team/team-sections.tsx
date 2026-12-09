@@ -14,6 +14,7 @@ import type { ConfirmedMember, Owner, PendingMember, TeamMember, TeamQuota } fro
 import { ROLE_OPTIONS } from '@/components/team/team-data';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { cargoTexto, type CargoInput } from '@/utils/api';
 
 /** Barra de cuota bicolor: segmento accent (activos) + ámbar (pendientes) sobre fondo gris. */
 export function QuotaCard({
@@ -84,12 +85,12 @@ export function InviteFormCard({
 }: {
   disabled: boolean;
   disabledReason?: string;
-  onInvite: (correo: string, rol: 'ADMINISTRADOR' | 'INVITADO', cargo: string | null) => Promise<void>;
+  onInvite: (correo: string, rol: 'ADMINISTRADOR' | 'INVITADO', cargo: CargoInput) => Promise<void>;
 }) {
   const theme = useTheme();
   const cargos = useCargosCatalog();
   const { control, handleSubmit, reset } = useForm<InviteFormValues>({
-    defaultValues: { email: '', role: '', cargo: '', cargoOtro: '' },
+    defaultValues: { email: '', role: '', cargoNivel: '', cargoArea: '' },
   });
 
   const onSubmit = handleSubmit(async (values) => {
@@ -131,7 +132,7 @@ export function InviteFormCard({
             autoCapitalize="none"
             rules={{ required: 'El correo es obligatorio' }}
           />
-          {/* Figma: "Rol en la organización" es el cargo (CEO, CTO…); los permisos van aparte. */}
+          {/* Figma: "Rol en la organización" es el cargo (nivel + área); los permisos van aparte. */}
           <CargoSelect control={control} cargos={cargos} label="Rol en la organización" />
           <FormSelect
             control={control}
@@ -195,7 +196,7 @@ export function OwnerCard({
               </ThemedText>
               {owner.cargo && (
                 <ThemedText type="small" themeColor="textMuted">
-                  {owner.cargo}
+                  {cargoTexto(owner.cargo)}
                 </ThemedText>
               )}
               <ThemedText type="small" themeColor="accent">
@@ -252,7 +253,7 @@ export function MemberCard({
             </ThemedText>
             {member.cargo && (
               <ThemedText type="small" themeColor="textMuted">
-                {member.cargo}
+                {cargoTexto(member.cargo)}
               </ThemedText>
             )}
             <ThemedText type="small" themeColor="accent">
@@ -303,7 +304,7 @@ export function MemberCard({
           </ThemedText>
           {member.cargo && (
             <ThemedText type="small" themeColor="textMuted">
-              Cargo: {member.cargo}
+              Cargo: {cargoTexto(member.cargo)}
             </ThemedText>
           )}
           <ThemedText type="small" themeColor="textMuted">

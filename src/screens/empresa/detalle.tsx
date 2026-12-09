@@ -24,6 +24,7 @@ import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  cargoTexto,
   COMPANY_NOT_AVAILABLE,
   fetchCompany,
   fetchCompanyPeople,
@@ -195,7 +196,7 @@ function TeamSection({ company, viewerCompanyId }: SectionProps) {
               </ThemedText>
               {persona.cargo && (
                 <ThemedText numberOfLines={2} style={[styles.caption, { color: theme.accentText }]}>
-                  {persona.cargo}
+                  {cargoTexto(persona.cargo)}
                 </ThemedText>
               )}
             </View>

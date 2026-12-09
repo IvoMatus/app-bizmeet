@@ -1,3 +1,5 @@
+import { cargoTexto, type Cargo } from '@/utils/api';
+
 /**
  * Params de `/conversacion/[id]`. Una conversación existente lleva solo `id` (la cabecera viene en
  * GET /conversations/:id/messages). `id = nueva` (desde "Contactar" o un QR escaneado) lleva el
@@ -19,6 +21,6 @@ export type ConversationParams = {
 };
 
 /** "Persona • Cargo" (lo que haya: los dos pueden venir null). */
-export function personaLine(nombre: string | null | undefined, cargo: string | null | undefined): string {
-  return [nombre, cargo].filter(Boolean).join(' • ');
+export function personaLine(nombre: string | null | undefined, cargo: Cargo | null | undefined): string {
+  return [nombre, cargoTexto(cargo)].filter(Boolean).join(' • ');
 }

@@ -395,7 +395,7 @@ export async function fetchCompanies(params: DirectoryParams, token: string): Pr
 }
 
 /** Persona del equipo de una empresa ajena (GET /companies/:id/people). */
-export type CompanyPerson = { userId: string; nombre: string | null; cargo: string | null };
+export type CompanyPerson = { userId: string; nombre: string | null; cargo: Cargo | null };
 
 /** GET /companies/:id/people — equipo visible de la empresa. 403 para perfil básico: no pedirlo ahí. */
 export async function fetchCompanyPeople(id: string, companyId: string, token: string): Promise<CompanyPerson[]> {
@@ -825,8 +825,17 @@ export async function markNotificationsRead(token: string, ids?: string[]): Prom
  * solo estos dos — ver `permission-engine.ts` en api-bizmeet. */
 export type RolEmpresa = 'ADMINISTRADOR' | 'INVITADO';
 
+/** Cargo de una persona en la empresa: nivel + área opcional del catálogo (GET /catalogs/cargos). */
+export type Cargo = { nivel: { id: string; nombre: string }; area: { id: string; nombre: string } | null };
+/** Lo que mandan invitar y editar cargo. "Sin cargo" = los dos null. */
+export type CargoInput = { cargoNivel: string | null; cargoArea: string | null };
+
+/** Texto a mostrar: "Gerente · Finanzas", o solo "Gerente" sin área; null sin cargo. */
+export const cargoTexto = (cargo: Cargo | null | undefined): string | null =>
+  cargo ? (cargo.area ? `${cargo.nivel.nombre} · ${cargo.area.nombre}` : cargo.nivel.nombre) : null;
+
 /** GET /companies/:id/members. Ojo: no trae `email` — el backend no lo expone en esta vista. */
-export type MiembroView = { userId: string; rol: RolEmpresa; nombre: string | null; cargo: string | null };
+export type MiembroView = { userId: string; rol: RolEmpresa; nombre: string | null; cargo: Cargo | null };
 
 export async function fetchCompanyMembers(companyId: string, token: string): Promise<MiembroView[]> {
   const response = await fetch(`${API_URL}/companies/${companyId}/members`, {
@@ -856,13 +865,13 @@ export async function updateCompanyMemberRole(
   }
 }
 
-/** PATCH /companies/:id/members/:userId/cargo — la propia persona o un Administrador. Texto libre
- * (máx 80); null lo borra. */
-export async function updateCompanyMemberCargo(companyId: string, userId: string, cargo: string | null, token: string): Promise<void> {
+/** PATCH /companies/:id/members/:userId/cargo — la propia persona o un Administrador. Ids del
+ * catálogo; los dos null lo borran. */
+export async function updateCompanyMemberCargo(companyId: string, userId: string, cargo: CargoInput, token: string): Promise<void> {
   const response = await fetch(`${API_URL}/companies/${companyId}/members/${userId}/cargo`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ cargo }),
+    body: JSON.stringify(cargo),
   });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
@@ -870,8 +879,12 @@ export async function updateCompanyMemberCargo(companyId: string, userId: string
   }
 }
 
-/** GET /catalogs/cargos — sugerencias (CEO, CTO…), sin "Otro": el cargo igual es texto libre. */
-export async function fetchCargos(token: string): Promise<string[]> {
+/** Nivel o área del catálogo de cargos (`N03`, `A04`). `descripcion` = qué incluye. */
+export type CargoOpcion = { id: string; nombre: string; descripcion: string; ejemplos: string[] };
+export type CargosCatalog = { niveles: CargoOpcion[]; areas: CargoOpcion[] };
+
+/** GET /catalogs/cargos — catálogo cerrado (7 niveles, 14 áreas), sin "Otro". */
+export async function fetchCargos(token: string): Promise<CargosCatalog> {
   const response = await fetch(`${API_URL}/catalogs/cargos`, {
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -879,7 +892,7 @@ export async function fetchCargos(token: string): Promise<string[]> {
     const body = await response.json().catch(() => null);
     throw new Error(body?.message ?? `No se pudo cargar el catálogo de cargos (${response.status}).`);
   }
-  return ((await response.json()) as { cargos: string[] }).cargos;
+  return response.json();
 }
 
 export async function removeCompanyMember(companyId: string, userId: string, token: string): Promise<void> {
@@ -902,7 +915,7 @@ export type CompanyInvitationView = {
   correo: string;
   rol: RolEmpresa;
   /** Cargo que tendrá al aceptar; null si no se asignó. */
-  cargo: string | null;
+  cargo: Cargo | null;
   invitadaPor: string;
   estado: EstadoInvitacion;
   venceEn: string;
@@ -924,20 +937,20 @@ export async function inviteCompanyMember(
   companyId: string,
   correo: string,
   rol: RolEmpresa,
-  cargo: string | null,
+  cargo: CargoInput,
   token: string,
-): Promise<CompanyInvitationView> {
+): Promise<void> {
   const response = await fetch(`${API_URL}/companies/${companyId}/invitations`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    // ponytail: `cargo` solo si hay — sin cargo el body es el de siempre, aunque el backend aún no lo acepte.
-    body: JSON.stringify(cargo ? { correo, rol, cargo } : { correo, rol }),
+    // Sin nivel no hay cargo: se omite (la API acepta omitido o null).
+    body: JSON.stringify(cargo.cargoNivel ? { correo, rol, ...cargo } : { correo, rol }),
   });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     throw new Error(body?.message ?? `No se pudo enviar la invitación (${response.status}).`);
   }
-  return response.json();
+  // La respuesta es la entidad cruda (cargo con ids, sin nombres): no se usa, la pantalla recarga la lista.
 }
 
 export async function cancelCompanyInvitation(companyId: string, invitationId: string, token: string): Promise<void> {
@@ -958,7 +971,7 @@ export type MyInvitationView = {
   companyName: string | null;
   rol: RolEmpresa;
   /** Cargo asignado por quien invita; null si no asignó. */
-  cargo: string | null;
+  cargo: Cargo | null;
   venceEn: string;
 };
 
@@ -1174,7 +1187,7 @@ export type Contraparte = {
   /** null si la persona no completó (o borró) su perfil. */
   nombre: string | null;
   /** Cargo en la empresa (PATCH .../members/:userId/cargo); null si no lo cargó. */
-  cargo: string | null;
+  cargo: Cargo | null;
   fotoUrl: string | null;
   /** null = empresa no disponible (eliminada). */
   empresa: { id: string; name: string; verified: boolean; logoUrl: string | null } | null;
@@ -1361,7 +1374,7 @@ export type ContactQr = { token: string; expiresAt: string };
 export type ContactQrView = {
   userId: string;
   companyId: string;
-  persona: { nombre: string | null; cargo: string | null; fotoUrl: string | null };
+  persona: { nombre: string | null; cargo: Cargo | null; fotoUrl: string | null };
   empresa: { name: string; verified: boolean };
   conversationId: string | null;
 };

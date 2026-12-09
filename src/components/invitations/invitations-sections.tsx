@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import type { LinkedCompany, PendingInvitation } from '@/components/invitations/invitations-data';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { cargoTexto } from '@/utils/api';
 
 const ROLE_LABEL = { ADMINISTRADOR: 'Administrador', INVITADO: 'Invitado' } as const;
 
@@ -55,7 +56,7 @@ export function PendingInvitationCard({
         <View style={styles.roleRow}>
           <ProfileIcon name="person" color={theme.accent} width={14} height={14} />
           <ThemedText type="smallBold" themeColor="textPrimary" style={styles.flex1}>
-            Cargo asignado: {invitation.cargo}
+            Cargo asignado: {cargoTexto(invitation.cargo)}
           </ThemedText>
         </View>
       )}

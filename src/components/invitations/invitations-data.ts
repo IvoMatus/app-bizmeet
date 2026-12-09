@@ -1,4 +1,4 @@
-import type { MyCompany, MyInvitationView, RolEmpresa } from '@/utils/api';
+import type { Cargo, MyCompany, MyInvitationView, RolEmpresa } from '@/utils/api';
 
 /** Invitación pendiente recibida por el usuario (GET /invitations/mine). El mock original del
  * Figma traía industry/location/verified/invitedByName/invitedByRole/message/privileges — nada
@@ -7,8 +7,8 @@ export type PendingInvitation = {
   id: string;
   companyName: string;
   proposedRole: RolEmpresa;
-  /** Cargo asignado por quien invita (CEO, CTO…); null si no asignó. */
-  cargo: string | null;
+  /** Cargo asignado por quien invita (Gerente · Finanzas); null si no asignó. */
+  cargo: Cargo | null;
   venceEn: string;
 };
 
