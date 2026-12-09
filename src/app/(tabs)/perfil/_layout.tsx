@@ -27,6 +27,9 @@ export default function PerfilLayout() {
       {/* Pagos y Equipo de la empresa: hijas con header propio (volver + título). */}
       <Stack.Screen name="pagos" options={{ headerShown: false }} />
       <Stack.Screen name="equipo" options={{ headerShown: false }} />
+      {/* QR de contacto en persona: mostrar el mío / escanear el de otro (header propio). */}
+      <Stack.Screen name="mi-qr" options={{ headerShown: false }} />
+      <Stack.Screen name="escanear-qr" options={{ headerShown: false }} />
     </Stack>
   );
 }

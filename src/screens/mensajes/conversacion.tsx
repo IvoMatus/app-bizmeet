@@ -19,7 +19,7 @@ import { useActiveCompany } from '@/hooks/use-active-company';
 import { useAuthToken } from '@/hooks/use-auth-token';
 import { setOpenConversation } from '@/hooks/use-push-notifications';
 import { useTheme } from '@/hooks/use-theme';
-import { startConversation, type AdjuntoMensaje, type MensajeInput } from '@/utils/api';
+import { startConversation, startConversationFromQr, type AdjuntoMensaje, type MensajeInput } from '@/utils/api';
 
 const READ_ONLY = 'Tu empresa no puede enviar mensajes con su plan actual.';
 const NO_QUOTA = 'Sin cupos de conversación este mes.';
@@ -48,7 +48,7 @@ export default function ConversacionScreen() {
   const { active, context, reload } = useActiveCompany();
   const companyId = active?.company.id;
   const isNew = params.id === 'nueva';
-  const { messages, leidoHasta, contraparte, error, hasOlder, loadOlder, send, isMine, retry, attachmentUrl } = useConversationMessages(
+  const { messages, leidoHasta, contraparte, porQr, error, hasOlder, loadOlder, send, isMine, retry, attachmentUrl } = useConversationMessages(
     isNew ? null : params.id,
     companyId
   );
@@ -62,6 +62,9 @@ export default function ConversacionScreen() {
   // Lo que respondió el backend al enviar: 409 (sin cupo) / 403 (solo lectura).
   const [noQuota, setNoQuota] = useState(false);
   const [forbidden, setForbidden] = useState<string | null>(null);
+  // Chat existente abierto desde un QR escaneado: el primer envío va por POST /conversations/qr
+  // (lo marca QR, sin reglas de plan); los siguientes, por el endpoint normal.
+  const [qrFirstSend, setQrFirstSend] = useState(!isNew && !!params.qrToken);
 
   // Cabecera: la nueva, con los datos del post (params); la existente, con la contraparte que trae
   // GET /conversations/:id/messages (logo/foto firmados: vencen a los 15 min).
@@ -75,25 +78,33 @@ export default function ConversacionScreen() {
         foto: contraparte.fotoUrl,
       };
   const empresa = header?.empresa || 'Conversación';
-  const readOnly = forbidden ?? (context?.derechos['receive-conversations']?.permitida === false ? READ_ONLY : null);
+  // Por QR (la nueva con `qrToken` o una ya marcada QR) no hay reglas de plan: solo el 403 real.
+  const planBlocks = !params.qrToken && !porQr && context?.derechos['receive-conversations']?.permitida === false;
+  const readOnly = forbidden ?? (planBlocks ? READ_ONLY : null);
   const requiresQuota = isNew && params.requiereCupo === '1' && !noQuota;
 
   async function onSend(input: MensajeInput): Promise<boolean> {
     if (!companyId) return false;
     try {
       if (!isNew) {
-        await send(input);
+        await send(input, qrFirstSend ? params.qrToken : undefined);
+        setQrFirstSend(false);
         return true;
       }
       if (requiresQuota && !(await confirmFirstMessage(params.saldo))) return false;
       const token = await getToken();
       if (!token) throw new Error('No se pudo obtener la sesión.');
-      const result = await startConversation(companyId, { userId: params.destUserId ?? '', companyId: params.destCompanyId ?? '' }, input, token);
+      // Por QR: sin cupo (nunca trae `requiereCupo`, así que tampoco hay aviso ni confirmación).
+      const result = params.qrToken
+        ? await startConversationFromQr(companyId, params.qrToken, input, token)
+        : await startConversation(companyId, { userId: params.destUserId ?? '', companyId: params.destCompanyId ?? '' }, input, token);
       if (result.cupoConsumido) reload();
       router.replace({ pathname: '/conversacion/[id]', params: { id: result.conversationId } });
       return true;
     } catch (e) {
       const { status, message } = e as Error & { status?: number };
+      // QR vencido antes del primer envío: el próximo intento va por el endpoint normal.
+      if (status === 410) setQrFirstSend(false);
       // 409/403 solo cambian el aviso y deshabilitan el dock: sin anuncio, el lector no se entera.
       if (status === 409) {
         setNoQuota(true);

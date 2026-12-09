@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ConversationAvatar } from '@/components/messages/conversation-avatar';
 import { personaLine } from '@/components/messages/messages-data';
 import { timeAgo } from '@/components/post/post-data';
+import { StatusPill } from '@/components/profile/profile-primitives';
 import { ThemedText } from '@/components/themed-text';
 import { SkeletonBlock, skeletonLine } from '@/components/ui/skeleton';
 import { Spacing } from '@/constants/theme';
@@ -24,6 +25,7 @@ export function ConversationRow({ item, onPress }: { item: ConversacionEnBandeja
       accessibilityLabel={[
         `Conversación con ${empresa}`,
         contraparte.empresa?.verified ? 'verificada' : null,
+        item.origen === 'QR' ? 'vía QR' : null,
         persona,
         unread ? `${noLeidos} sin leer` : null,
         `${ultimoMensaje.esMio ? 'Tú: ' : ''}${ultimoMensaje.vistaPrevia}`,
@@ -46,6 +48,7 @@ export function ConversationRow({ item, onPress }: { item: ConversacionEnBandeja
             {contraparte.empresa?.verified && (
               <SymbolView tintColor={theme.accent} name={{ ios: 'checkmark.seal.fill', android: 'verified', web: 'verified' }} size={14} />
             )}
+            {item.origen === 'QR' && <StatusPill label="Vía QR" variant="accent" />}
           </View>
           <ThemedText style={[styles.meta, { color: theme.textMuted }]}>{timeAgo(ultimoMensaje.createdAt)}</ThemedText>
         </View>

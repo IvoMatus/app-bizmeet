@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
+import { useActiveCompany } from '@/hooks/use-active-company';
 import { useAuthToken } from '@/hooks/use-auth-token';
 import { useSignOut } from '@/hooks/use-push-notifications';
 
@@ -22,6 +23,7 @@ export default function PerfilScreen() {
   const signOut = useSignOut();
   const { user } = useUser();
   const getToken = useAuthToken();
+  const { active } = useActiveCompany();
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [uploadingId, setUploadingId] = useState(false);
@@ -99,7 +101,12 @@ export default function PerfilScreen() {
       <ProfileTabs activeKey="perfil" />
 
       <ScrollView contentContainerStyle={styles.content}>
-        <ProfileHeroCard profile={profile} onEditPress={() => router.push('/perfil/editar')} />
+        <ProfileHeroCard
+          profile={profile}
+          onEditPress={() => router.push('/perfil/editar')}
+          // El QR es de la persona + su empresa activa: sin empresa no hay QR.
+          onQrPress={active ? () => router.push({ pathname: '/perfil/mi-qr', params: { nombre: profile.fullName } }) : undefined}
+        />
         <IdentitySection profile={profile} />
         <SecuritySection profile={profile} />
         <KycSection documento={profile.documentoIdentidad} onUpload={pickAndUploadIdentity} uploading={uploadingId} />

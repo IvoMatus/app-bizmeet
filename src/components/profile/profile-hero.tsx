@@ -58,13 +58,16 @@ export function ProfileAvatar({
   );
 }
 
-/** Tarjeta hero de Ver Perfil: avatar, nombre, cargo, pills y botón "Editar Perfil". */
+/** Tarjeta hero de Ver Perfil: avatar, nombre, cargo, pills y botón "Editar Perfil".
+ * `onQrPress`: botón "Mi QR" arriba a la derecha (sin empresa activa no se pasa). */
 export function ProfileHeroCard({
   profile,
   onEditPress,
+  onQrPress,
 }: {
   profile: ProfileData;
   onEditPress?: () => void;
+  onQrPress?: () => void;
 }) {
   const theme = useTheme();
 
@@ -91,6 +94,16 @@ export function ProfileHeroCard({
         <SymbolView name={{ ios: 'pencil', android: 'edit', web: 'edit' }} tintColor={theme.onButtonDark} size={14} />
         <ThemedText style={[styles.editLabel, { color: theme.onButtonDark }]}>Editar Perfil</ThemedText>
       </Pressable>
+      {/* Último en el árbol: queda encima del resto y el lector lo lee después de "Editar Perfil". */}
+      {onQrPress && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Mi QR de contacto"
+          onPress={onQrPress}
+          style={({ pressed }) => [styles.qrButton, { backgroundColor: theme.surfaceInset, opacity: pressed ? 0.85 : 1 }]}>
+          <SymbolView name={{ ios: 'qrcode', android: 'qr_code_2', web: 'qr_code_2' }} tintColor={theme.textPrimary} size={22} />
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -124,6 +137,16 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
     alignItems: 'center',
     gap: Spacing.three,
+  },
+  qrButton: {
+    position: 'absolute',
+    top: Spacing.three,
+    right: Spacing.three,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   heroText: {
     alignItems: 'center',

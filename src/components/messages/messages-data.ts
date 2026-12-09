@@ -1,7 +1,9 @@
 /**
  * Params de `/conversacion/[id]`. Una conversación existente lleva solo `id` (la cabecera viene en
- * GET /conversations/:id/messages). `id = nueva` (desde "Contactar") lleva el destinatario, el
- * preview y la cabecera armada con los datos del post. Strings vacíos = sin dato.
+ * GET /conversations/:id/messages). `id = nueva` (desde "Contactar" o un QR escaneado) lleva el
+ * destinatario, el preview y la cabecera armada con los datos del post. Strings vacíos = sin dato.
+ * `qrToken` (desde un QR escaneado): el primer envío va por POST /conversations/qr (sin cupo ni
+ * plan) — en la nueva la crea; en una existente la reutiliza y la marca QR.
  */
 export type ConversationParams = {
   id: string;
@@ -13,6 +15,7 @@ export type ConversationParams = {
   verificada?: string;
   persona?: string;
   foto?: string;
+  qrToken?: string;
 };
 
 /** "Persona • Cargo" (lo que haya: los dos pueden venir null). */

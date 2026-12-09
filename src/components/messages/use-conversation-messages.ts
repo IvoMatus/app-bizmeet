@@ -8,6 +8,7 @@ import {
   fetchConversationMessages,
   markConversationRead,
   sendConversationMessage,
+  startConversationFromQr,
   type Contraparte,
   type MensajeInput,
   type MensajeView,
@@ -37,6 +38,8 @@ export function useConversationMessages(conversationId: string | null, companyId
   const [leidoHasta, setLeidoHasta] = useState<string | null>(null);
   // Solo viene sin cursor y con `before`: el polling (`after`) no la pisa.
   const [contraparte, setContraparte] = useState<Contraparte | null>(null);
+  // Por QR: se escribe sin reglas de plan. Solo pasa de null a 'QR' (al escanear con chat previo).
+  const [porQr, setPorQr] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasOlder, setHasOlder] = useState(false);
   const lastId = useRef<string | undefined>(undefined);
@@ -65,6 +68,7 @@ export function useConversationMessages(conversationId: string | null, companyId
         page = await fetchConversationMessages(conversationId, companyId, t, { after: lastId.current, limit: PAGE });
         const items = page.items;
         if (page.contraparte) setContraparte(page.contraparte);
+        if (page.origen === 'QR') setPorQr(true);
         if (items.length) {
           lastId.current = items[items.length - 1].id;
           setMessages((prev) => mergeById(prev, items));
@@ -129,11 +133,15 @@ export function useConversationMessages(conversationId: string | null, companyId
     }
   }, [conversationId, companyId, hasOlder, messages, token]);
 
-  /** Responder en esta conversación (nunca consume cupo). Tira el error del backend (403 = solo lectura). */
+  /** Responder en esta conversación (nunca consume cupo). Tira el error del backend (403 = solo lectura).
+   * `qrToken`: va por POST /conversations/qr, que reutiliza este chat y lo marca QR (sin plan). */
   const send = useCallback(
-    async (input: MensajeInput) => {
+    async (input: MensajeInput, qrToken?: string) => {
       if (!conversationId || !companyId) return;
-      const sent = await sendConversationMessage(conversationId, companyId, input, await token());
+      const t = await token();
+      const sent = qrToken
+        ? (await startConversationFromQr(companyId, qrToken, input, t)).mensaje
+        : await sendConversationMessage(conversationId, companyId, input, t);
       // No avanza `lastId`: si la contraparte escribió justo antes, el próximo poll lo trae igual.
       setMessages((prev) => mergeById(prev, [sent]));
     },
@@ -157,5 +165,5 @@ export function useConversationMessages(conversationId: string | null, companyId
     [conversationId, companyId, messages, token]
   );
 
-  return { messages, leidoHasta, contraparte, error, hasOlder, loadOlder, send, isMine, retry: poll, attachmentUrl };
+  return { messages, leidoHasta, contraparte, porQr, error, hasOlder, loadOlder, send, isMine, retry: poll, attachmentUrl };
 }

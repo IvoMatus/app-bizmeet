@@ -15,7 +15,7 @@ import { useAuthToken } from '@/hooks/use-auth-token';
 import { useTheme } from '@/hooks/use-theme';
 import { fetchConversations, type Bandeja } from '@/utils/api';
 
-type Filter = 'todas' | 'no-leidos';
+type Filter = 'todas' | 'no-leidos' | 'qr';
 
 /** Bandeja de Mensajes (Figma 2046:1122 claro / 2046:1696 oscuro). Se refresca al tomar foco y
  * con pull-to-refresh; el polling vive solo en la conversación abierta. */
@@ -57,12 +57,16 @@ export default function MensajesScreen() {
 
   const bandeja = loaded && loaded.companyId === companyId ? loaded.bandeja : null;
   const all = bandeja?.items ?? [];
-  const unread = all.reduce((sum, item) => sum + item.noLeidos, 0);
-  const unreadConversations = all.filter((item) => item.noLeidos > 0).length;
+  // Empezaron por MI QR y todavía no contesté: solo en "Por QR", para que un evento no llene la
+  // bandeja. Al contestar, el próximo GET (al tomar foco) la pasa a "Todas".
+  const main = all.filter((item) => !item.pendingQR);
+  const pendingQr = all.length - main.length;
+  const unread = main.reduce((sum, item) => sum + item.noLeidos, 0);
+  const unreadConversations = main.filter((item) => item.noLeidos > 0).length;
   const q = query.trim().toLowerCase();
-  const items = all.filter(
+  const items = (filter === 'qr' ? all.filter((item) => item.pendingQR) : main).filter(
     (item) =>
-      (filter === 'todas' || item.noLeidos > 0) &&
+      (filter !== 'no-leidos' || item.noLeidos > 0) &&
       (!q || [item.contraparte.empresa?.name, item.contraparte.nombre, item.ultimoMensaje.vistaPrevia].some((s) => s?.toLowerCase().includes(q)))
   );
 
@@ -99,7 +103,7 @@ export default function MensajesScreen() {
         value={filter}
         onChange={setFilter}
         options={[
-          { value: 'todas', label: 'Todas', badge: all.length ? String(all.length) : undefined, accessibilityLabel: all.length ? `Todas, ${all.length}` : undefined },
+          { value: 'todas', label: 'Todas', badge: main.length ? String(main.length) : undefined, accessibilityLabel: main.length ? `Todas, ${main.length}` : undefined },
           {
             value: 'no-leidos',
             label: 'No leídos',
@@ -107,6 +111,7 @@ export default function MensajesScreen() {
             accessibilityLabel: unreadConversations ? `No leídos, ${unreadConversations}` : undefined,
             icon: unread > 0 ? <View style={[styles.dot, { backgroundColor: filter === 'no-leidos' ? theme.onButtonDark : theme.accent }]} /> : undefined,
           },
+          { value: 'qr', label: 'Por QR', badge: pendingQr ? String(pendingQr) : undefined, accessibilityLabel: pendingQr ? `Por QR, ${pendingQr}` : undefined },
         ]}
       />
       {error && (

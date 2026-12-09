@@ -136,6 +136,10 @@ export const Colors = {
     brandYoutube: '#ff0000',
     brandInstagram: '#e1306c',
     brandFacebook: '#1877f2',
+    // QR de contacto (Mi QR): oscuro sobre blanco en los dos modos — invertido (claro sobre
+    // oscuro) no lo leen todos los escáneres.
+    qrBackground: '#ffffff',
+    qrForeground: '#0c1d32',
     ...WelcomeColors,
   },
   dark: {
@@ -200,6 +204,8 @@ export const Colors = {
     brandYoutube: '#ff0000',
     brandInstagram: '#e1306c',
     brandFacebook: '#1877f2',
+    qrBackground: '#ffffff',
+    qrForeground: '#0c1d32',
     ...WelcomeColors,
   },
 } as const;

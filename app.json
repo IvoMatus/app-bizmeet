@@ -50,6 +50,14 @@
         {
           "photosPermission": "BizMeet necesita acceso a tus fotos para tu foto de perfil."
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "BizMeet usa la cámara para escanear el QR de contacto de otra persona.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
       ]
     ],
     "experiments": {

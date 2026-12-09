@@ -1132,6 +1132,11 @@ export type ConversacionEnBandeja = {
   id: string;
   noLeidos: number;
   iniciadaPorMi: boolean;
+  /** 'QR' = se inició escaneando un QR de contacto (etiqueta "Vía QR"). */
+  origen: 'QR' | null;
+  /** Empezó por MI QR y todavía no contesté: va en "Por QR", no en "Todas" (que un evento no
+   * llene la bandeja). Al contestar pasa sola a "Todas". */
+  pendingQR: boolean;
   /** `vistaPrevia` ya viene armada ("📷 Imagen" / "📄 nombre.pdf" si es un adjunto). */
   ultimoMensaje: { id: string; vistaPrevia: string; createdAt: string; esMio: boolean };
   contraparte: Contraparte;
@@ -1166,6 +1171,8 @@ export type MensajesDeConversacion = {
   leidoHastaContraparte: string | null;
   /** Cabecera de la conversación. Viene sin cursor y con `before`; NO con `after` (polling). */
   contraparte?: Contraparte;
+  /** 'QR' = sin reglas de plan para escribir (los dos extremos). Solo pasa de null a 'QR'. */
+  origen?: 'QR' | null;
 };
 
 /** Antes de iniciar: si ya existe abre esa; si no, cuánto cupo consume (DC-14). */
@@ -1182,8 +1189,9 @@ export type StartConversationResult = { conversationId: string; mensaje: Mensaje
 /** Los adjuntos van SIN `url` (máx. 5), tal como los devolvió `uploadConversationMedia`. */
 export type MensajeInput = { texto?: string; adjuntos?: Omit<AdjuntoMensaje, 'url'>[] };
 
-async function conversationsRequest<T>(path: string, token: string, fallback: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_URL}/conversations${path}`, {
+/** fetch a la API con el error de Nest (`message` + `status`) y 204 → undefined. */
+async function apiRequest<T>(path: string, token: string, fallback: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_URL}${path}`, {
     ...init,
     headers: { ...(init?.body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${token}` },
   });
@@ -1192,6 +1200,10 @@ async function conversationsRequest<T>(path: string, token: string, fallback: st
     throw Object.assign(new Error(body?.message ?? `${fallback} (${response.status}).`), { status: response.status });
   }
   return response.status === 204 ? (undefined as T) : response.json();
+}
+
+function conversationsRequest<T>(path: string, token: string, fallback: string, init?: RequestInit): Promise<T> {
+  return apiRequest(`/conversations${path}`, token, fallback, init);
 }
 
 /** GET /conversations?companyId= — bandeja + cupos de la empresa activa. */
@@ -1285,4 +1297,43 @@ export async function uploadConversationMedia(
     throw new Error(parsed?.message ?? `No se pudo subir el archivo (${status}).`);
   }
   return parsed;
+}
+
+// --- QR de contacto en persona (módulo `contact-qr`) ---
+// Saltea red y plan y no consume cupo. El QR lleva SOLO el token: sin deep link ni "compartir".
+
+/** Mi QR. Vence a los 10 min (`expiresAt`, ISO): la pantalla lo renueva antes. */
+export type ContactQr = { token: string; expiresAt: string };
+
+/** La persona del QR escaneado. `conversationId` != null = ya hay chat entre los dos. */
+export type ContactQrView = {
+  userId: string;
+  companyId: string;
+  persona: { nombre: string | null; cargo: string | null; fotoUrl: string | null };
+  empresa: { name: string; verified: boolean };
+  conversationId: string | null;
+};
+
+/** POST /contact-qr — QR de la empresa activa. */
+export async function createContactQr(companyId: string, token: string): Promise<ContactQr> {
+  return apiRequest('/contact-qr', token, 'No se pudo generar tu QR', { method: 'POST', body: JSON.stringify({ companyId }) });
+}
+
+/** GET /contact-qr/:token — 410 vencido, 400 inválido o propio (`status` en el error). */
+export async function fetchContactQr(qrToken: string, companyId: string, token: string): Promise<ContactQrView> {
+  return apiRequest(`/contact-qr/${encodeURIComponent(qrToken)}?companyId=${companyId}`, token, 'No se pudo leer el QR');
+}
+
+/** POST /conversations/qr — como `startConversation` pero con el token del QR en vez del
+ * destinatario (sin cupo; 410 si el QR venció entre el escaneo y el envío). */
+export async function startConversationFromQr(
+  companyId: string,
+  qrToken: string,
+  input: MensajeInput,
+  token: string,
+): Promise<StartConversationResult> {
+  return conversationsRequest('/qr', token, 'No se pudo iniciar la conversación', {
+    method: 'POST',
+    body: JSON.stringify({ companyId, token: qrToken, ...input }),
+  });
 }
