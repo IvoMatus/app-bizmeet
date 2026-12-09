@@ -26,7 +26,7 @@ export function DirectoryCompanyCard({ company }: { company: CompanyPublicView }
             {company.name}
           </ThemedText>
           <ThemedText numberOfLines={1} style={[styles.caption, { color: theme.accentText }]}>
-            {company.industry}
+            {company.industry.nombre}
           </ThemedText>
         </View>
         {company.verified && <StatusPill variant="success" label="Verificado" />}
@@ -44,7 +44,7 @@ export function DirectoryCompanyCard({ company }: { company: CompanyPublicView }
       {tags.length > 0 && (
         <View style={styles.tags}>
           {tags.map((tag) => (
-            <StatusPill key={tag} variant="neutral" label={tag} style={styles.tag} />
+            <StatusPill key={tag.id} variant="neutral" label={tag.nombre} style={styles.tag} />
           ))}
         </View>
       )}

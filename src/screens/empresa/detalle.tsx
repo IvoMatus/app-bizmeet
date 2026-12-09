@@ -227,7 +227,7 @@ function PublicCompanyDetail({ company, viewerCompanyId }: SectionProps) {
           <ThemedText type="h2" accessibilityRole="header" style={{ color: theme.textPrimary }}>
             {company.name}
           </ThemedText>
-          <ThemedText style={[styles.caption, { color: theme.accentText }]}>{company.industry}</ThemedText>
+          <ThemedText style={[styles.caption, { color: theme.accentText }]}>{company.industry.nombre}</ThemedText>
           <ThemedText style={[styles.caption, { color: theme.textMuted }]}>{TIPO_LABEL[company.tipo]}</ThemedText>
         </View>
       </View>
@@ -248,12 +248,12 @@ function PublicCompanyDetail({ company, viewerCompanyId }: SectionProps) {
           }>
           <View style={styles.rows}>
             {company.ofrecemos.map((item) => (
-              <View key={item} style={[styles.offerRow, insetStyle]}>
+              <View key={item.id} style={[styles.offerRow, insetStyle]}>
                 <View style={[styles.offerIcon, { backgroundColor: theme.accentStrong }]}>
                   <CompanyIcon name="tag" color={theme.onButtonDark} width={16} height={16} />
                 </View>
                 <ThemedText type="smallBold" style={[styles.flexShrink, { color: theme.textPrimary }]}>
-                  {item}
+                  {item.nombre}
                 </ThemedText>
               </View>
             ))}
@@ -268,10 +268,10 @@ function PublicCompanyDetail({ company, viewerCompanyId }: SectionProps) {
           </ThemedText>
           <View style={styles.rows}>
             {company.buscamos.map((item) => (
-              <View key={item} style={[styles.seekRow, insetStyle]}>
+              <View key={item.id} style={[styles.seekRow, insetStyle]}>
                 <View style={[styles.bullet, { backgroundColor: theme.accentStrong }]} />
                 <ThemedText type="small" style={[styles.flexShrink, { color: theme.textBody }]}>
-                  {item}
+                  {item.nombre}
                 </ThemedText>
               </View>
             ))}
@@ -401,7 +401,7 @@ export default function EmpresaDetalleScreen() {
               <View style={[styles.card, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
                 <ThemedText style={[styles.sectionTitle, { color: theme.textPrimary }]}>Datos Corporativos & Fiscales</ThemedText>
                 <DataRow label="RFC" value={company.rfc} />
-                <DataRow label="Industria" value={company.industry} />
+                <DataRow label="Industria" value={company.industry.nombre} />
                 <DataRow label="Tipo" value={TIPO_LABEL[company.tipo]} />
                 <DataRow label="Plan" value={PLAN_LABEL[company.plan]} />
                 {company.estado === 'PENDIENTE_PAGO' ? (

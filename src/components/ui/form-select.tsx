@@ -1,3 +1,4 @@
+import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,6 +19,8 @@ import { useTheme } from '@/hooks/use-theme';
 export type FormSelectOption<TValue extends string | number> = {
   label: string;
   value: TValue;
+  /** Texto de ayuda (p. ej. qué incluye un rubro): en la hoja aparece un ícono de info que lo despliega. */
+  description?: string;
 };
 
 export type FormSelectProps<
@@ -112,7 +115,8 @@ export function FormSelect<
 
 // ponytail: umbral fijo — con pocas opciones el buscador sobra.
 const SEARCH_MIN_OPTIONS = 10;
-const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Para buscar sin distinguir mayúsculas ni acentos. */
+export const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** Hoja inferior con la lista de opciones (radio); con muchas opciones suma un buscador (ignora
  * mayúsculas y acentos). Montarla solo mientras está abierta — ver el
@@ -130,6 +134,7 @@ export function OptionsSheet<TValue extends string | number>({
 }) {
   const theme = useTheme();
   const [query, setQuery] = useState('');
+  const [expanded, setExpanded] = useState<TValue | null>(null);
   const searchable = options.length >= SEARCH_MIN_OPTIONS;
   const visible = query ? options.filter((option) => fold(option.label).includes(fold(query))) : options;
 
@@ -154,18 +159,38 @@ export function OptionsSheet<TValue extends string | number>({
                 </ThemedText>
               }
               keyExtractor={(item) => String(item.value)}
+              extraData={expanded}
               renderItem={({ item }) => (
-                <Pressable
-                  onPress={() => {
-                    onSelect(item.value);
-                    onClose();
-                  }}
-                  style={styles.option}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: item.value === selected }}
-                  accessibilityLabel={item.label}>
-                  <ThemedText themeColor={item.value === selected ? 'accent' : 'text'}>{item.label}</ThemedText>
-                </Pressable>
+                <View>
+                  <View style={styles.optionRow}>
+                    <Pressable
+                      onPress={() => {
+                        onSelect(item.value);
+                        onClose();
+                      }}
+                      style={[styles.option, styles.optionLabel]}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: item.value === selected }}
+                      accessibilityLabel={item.label}>
+                      <ThemedText themeColor={item.value === selected ? 'accent' : 'text'}>{item.label}</ThemedText>
+                    </Pressable>
+                    {item.description && (
+                      <Pressable
+                        onPress={() => setExpanded((current) => (current === item.value ? null : item.value))}
+                        style={styles.info}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Qué incluye ${item.label}`}
+                        accessibilityState={{ expanded: expanded === item.value }}>
+                        <SymbolView name={{ ios: 'info.circle', android: 'info', web: 'info' }} tintColor={theme.textMuted} size={18} />
+                      </Pressable>
+                    )}
+                  </View>
+                  {expanded === item.value && (
+                    <ThemedText type="small" themeColor="textMuted" style={styles.description}>
+                      {item.description}
+                    </ThemedText>
+                  )}
+                </View>
               )}
             />
           </SafeAreaView>
@@ -214,5 +239,23 @@ const styles = StyleSheet.create({
   option: {
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.three,
+  },
+  optionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  optionLabel: {
+    flex: 1,
+  },
+  info: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.two,
+  },
+  description: {
+    paddingHorizontal: Spacing.four,
+    paddingBottom: Spacing.three,
   },
 });

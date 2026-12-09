@@ -8,7 +8,7 @@ import type { Rubro } from '@/utils/api';
 export const GENERAL_FEED = 'general';
 
 type CategoryPillsProps = {
-  /** Catálogo SCIAN (PA-10) u otra lista código+nombre (categorías de convenios) — `null` mientras carga. */
+  /** Catálogo de rubros u otra lista código+nombre (categorías de convenios) — `null` mientras carga. */
   industries: Pick<Rubro, 'codigo' | 'nombre'>[] | null;
   selected: string;
   onSelect: (value: string) => void;

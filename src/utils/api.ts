@@ -236,7 +236,8 @@ export async function createUserProfile(input: CreateUserProfileInput, token: st
 export type CreateCompanyInput = {
   name: string;
   rfc: string;
-  industry: string;
+  /** Código del catálogo de rubros (`fetchRubros`). */
+  industry: RubroCodigo;
   tipo: 'CLUB' | 'CLIENTE' | 'PARTNER';
   formaJuridica?: 'JURIDICA' | 'NATURAL';
   /** v4: solo planes pagados al crear — "Red Privada" llega por invitación de un Partner. */
@@ -306,7 +307,7 @@ export type CompanyView = {
   id: string;
   name: string;
   rfc: string;
-  industry: string;
+  industry: RubroRef;
   tipo: 'CLUB' | 'CLIENTE' | 'PARTNER';
   formaJuridica: 'JURIDICA' | 'NATURAL' | null;
   plan: CompanyPlanCode;
@@ -338,13 +339,13 @@ export type CompanyDocument = { tipo: string };
 export type CompanyPublicView = {
   id: string;
   name: string;
-  industry: string;
+  industry: RubroRef;
   tipo: 'CLUB' | 'CLIENTE' | 'PARTNER';
   verified: boolean;
   logoUrl: string | null;
   queHacemos: string | null;
-  ofrecemos: string[];
-  buscamos: string[];
+  ofrecemos: ProductoRef[];
+  buscamos: ProductoRef[];
   galeria: GalleryPhoto[];
 };
 
@@ -553,7 +554,7 @@ export type SubtipoPublicacion = 'SERVICIO' | 'PRODUCTO' | 'TRABAJO';
  * ni la espera: ahí `adjuntos` va solo con `{ tipo, key }`. */
 export type AdjuntoView = { tipo: 'IMAGEN' | 'VIDEO'; key: string; url?: string };
 
-/** `rubros` son códigos del catálogo SCIAN (ver `fetchRubros`), no texto libre. */
+/** `rubros` son códigos del catálogo de rubros (ver `fetchRubros`), no texto libre. */
 export type RubroCodigo = string;
 
 /** Shape real de `Post` (ver api-bizmeet/src/modules/post/domain/entities/post.entity.ts). */
@@ -647,7 +648,7 @@ export type CreatePostInput = {
   companyId: string;
   tipo: TipoPublicacion;
   subtipo?: SubtipoPublicacion;
-  /** Códigos del catálogo SCIAN (ver `fetchRubros`). v4: sin tope, pero no se repiten; cada
+  /** Códigos del catálogo de rubros (ver `fetchRubros`). v4: sin tope, pero no se repiten; cada
    * rubro consume su propio cupo (RN-PUB-01/DC-01) — "hasta 3 rubros" del plan v3 quedó obsoleto. */
   rubros: RubroCodigo[];
   titulo: string;
@@ -692,10 +693,12 @@ export async function fetchPostQuota(companyId: string, token: string): Promise<
   return response.json();
 }
 
-/** Nodo del catálogo SCIAN (PA-10). Solo primer nivel por ahora (`padre` siempre `null`). */
-export type Rubro = { codigo: RubroCodigo; nombre: string; padre: RubroCodigo | null };
+/** Rubro del catálogo oficial (13: AGR, MIN, … TUR). `descripcion` = qué incluye. */
+export type Rubro = { codigo: RubroCodigo; nombre: string; descripcion: string };
+/** Cómo viene el rubro (`industry`) en las vistas de empresa. */
+export type RubroRef = Pick<Rubro, 'codigo' | 'nombre'>;
 
-/** GET /catalogs/rubros — contrato confirmado por backend-dev (PA-10, 20 sectores). */
+/** GET /catalogs/rubros — catálogo cerrado, sin "Otro". */
 export async function fetchRubros(token: string): Promise<Rubro[]> {
   const response = await fetch(`${API_URL}/catalogs/rubros`, {
     headers: { Authorization: `Bearer ${token}` },
@@ -703,6 +706,23 @@ export async function fetchRubros(token: string): Promise<Rubro[]> {
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     throw new Error(body?.message ?? `No se pudo cargar el catálogo de rubros (${response.status}).`);
+  }
+  return response.json();
+}
+
+/** Producto/servicio del diccionario oficial (~250). `id` tipo 'AGR-001'. */
+export type Producto = { id: string; nombre: string; tipo: 'PRODUCTO' | 'SERVICIO' | 'AMBOS'; rubro: RubroCodigo };
+/** Cómo vienen ofrecemos/buscamos en las vistas de empresa. */
+export type ProductoRef = Pick<Producto, 'id' | 'nombre'>;
+
+/** GET /catalogs/productos — diccionario para ¿Qué ofrecemos? / ¿Qué buscamos?. */
+export async function fetchProductos(token: string): Promise<Producto[]> {
+  const response = await fetch(`${API_URL}/catalogs/productos`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message ?? `No se pudo cargar el catálogo de productos (${response.status}).`);
   }
   return response.json();
 }

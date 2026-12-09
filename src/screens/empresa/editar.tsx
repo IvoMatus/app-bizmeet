@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Controller, useForm, useWatch, type FieldErrors } from 'react-hook-form';
 
@@ -10,7 +10,7 @@ import { useAuthToken } from '@/hooks/use-auth-token';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { useTheme } from '@/hooks/use-theme';
 
-import { GalleryGrid, HeaderSaveButton, LogoCard, TagListField } from '@/components/company/company-edit-sections';
+import { GalleryGrid, HeaderSaveButton, LogoCard, RubroSelectField, TagListField } from '@/components/company/company-edit-sections';
 import { SocialGlyph } from '@/components/post/post-extras';
 import { SOCIAL_MEDIA_LABEL } from '@/components/post/social-media-data';
 import {
@@ -25,7 +25,7 @@ import { StatusPill } from '@/components/profile/profile-primitives';
 import { ThemedText } from '@/components/themed-text';
 import { showAlert } from '@/components/ui/app-alert';
 import { Spacing } from '@/constants/theme';
-import { fetchCompany, SOCIAL_MEDIA_KEYS, type SocialMediaKey } from '@/utils/api';
+import { fetchCompany, SOCIAL_MEDIA_KEYS, type ProductoRef, type SocialMediaKey } from '@/utils/api';
 import {
   addCompanyGalleryPhoto,
   removeCompanyGalleryPhoto,
@@ -105,8 +105,8 @@ type EditarEmpresaForm = {
   telefono: string;
   correo: string;
   queHacemos: string;
-  ofrecemos: string[];
-  buscamos: string[];
+  ofrecemos: ProductoRef[];
+  buscamos: ProductoRef[];
   /** '' = sin cargar. */
   socialMedia: Record<SocialMediaKey, string>;
 };
@@ -118,7 +118,7 @@ function toForm(c: CompanyMemberView): EditarEmpresaForm {
   return {
     name: c.name,
     rfc: c.rfc,
-    industry: c.industry,
+    industry: c.industry.codigo,
     pais: c.pais ?? 'MX',
     direccionComercial: c.direccionComercial ?? '',
     telefono: c.telefono ?? '',
@@ -141,7 +141,9 @@ function buildPatch(original: EditarEmpresaForm, form: EditarEmpresaForm): Updat
     const raw = form[key];
     const value = typeof raw === 'string' ? raw.trim() : raw;
     if (JSON.stringify(value) === JSON.stringify(original[key])) continue;
-    patch[key] = value === '' && NULLABLE.has(key) ? null : value;
+    // ofrecemos/buscamos: el form guarda { id, nombre } para los chips; la API recibe solo los ids.
+    if (Array.isArray(value)) patch[key] = value.map((p) => p.id);
+    else patch[key] = value === '' && NULLABLE.has(key) ? null : value;
   }
   return patch;
 }
@@ -157,6 +159,7 @@ export default function EditarEmpresaScreen() {
   const { reload: reloadCompanies } = useActiveCompany();
   const { companyId } = useLocalSearchParams<{ companyId: string }>();
   const scrollRef = useRef<ScrollView>(null);
+  const contentRef = useRef<View>(null);
 
   const [company, setCompany] = useState<CompanyMemberView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -205,6 +208,12 @@ export default function EditarEmpresaScreen() {
   // Los campos validables están en Datos Principales (arriba) y en Redes sociales (al final):
   // si algo falla, ir a donde está el error.
   const scrollToTop = () => scrollRef.current?.scrollTo({ y: 0, animated: true });
+  // Buscador de ofrecemos/buscamos: arriba de todo, así sus sugerencias entran entre él y el teclado.
+  const scrollToTopOf = (view: View) => {
+    if (contentRef.current) {
+      view.measureLayout(contentRef.current, (_x, y) => scrollRef.current?.scrollTo({ y: y - Spacing.three, animated: true }));
+    }
+  };
   const scrollToErrors = (errors: FieldErrors<EditarEmpresaForm>) =>
     Object.keys(errors).every((k) => k === 'socialMedia') ? scrollRef.current?.scrollToEnd({ animated: true }) : scrollToTop();
 
@@ -332,7 +341,12 @@ export default function EditarEmpresaScreen() {
         </View>
       ) : (
         <>
-          <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            ref={scrollRef}
+            // ponytail: cast — los tipos de RN 0.86 piden RefObject<View> no nulo; useRef(null) siempre lo es.
+            innerViewRef={contentRef as RefObject<View>}
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled">
             <LogoCard logoUrl={company.logoUrl} uploading={uploadingLogo} onUpload={uploadLogo} />
 
             <FormSection
@@ -385,16 +399,9 @@ export default function EditarEmpresaScreen() {
               <Controller
                 control={control}
                 name="industry"
-                rules={{ validate: (v) => v.trim() !== '' || 'Requerido' }}
+                rules={{ required: 'Requerido' }}
                 render={({ field, fieldState }) => (
-                  <FormField
-                    label="Rubro"
-                    required
-                    value={field.value}
-                    onChangeText={field.onChange}
-                    onBlur={field.onBlur}
-                    error={fieldState.error?.message}
-                  />
+                  <RubroSelectField value={field.value} onChange={field.onChange} error={fieldState.error?.message} />
                 )}
               />
               <Controller
@@ -493,7 +500,8 @@ export default function EditarEmpresaScreen() {
                     items={field.value}
                     onChange={field.onChange}
                     max={MAX_ITEMS}
-                    addLabel="Añadir servicio / oferta"
+                    addLabel="Buscar servicio / oferta"
+                    onSuggestionsShow={scrollToTopOf}
                     colors={{ bg: theme.accentSoft, border: theme.border, fg: theme.accentText }}
                   />
                 )}
@@ -514,7 +522,8 @@ export default function EditarEmpresaScreen() {
                     items={field.value}
                     onChange={field.onChange}
                     max={MAX_ITEMS}
-                    addLabel="Añadir requerimiento"
+                    addLabel="Buscar requerimiento"
+                    onSuggestionsShow={scrollToTopOf}
                     colors={{ bg: theme.warningSurface, border: theme.warningBorder, fg: theme.warningText }}
                   />
                 )}

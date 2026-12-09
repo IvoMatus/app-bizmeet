@@ -42,7 +42,7 @@ function IndustryBadge({ label }: { label: string }) {
 
 type SymbolName = ComponentProps<typeof SymbolView>['name'];
 
-/** Paleta del chip de rubro y del avatar (Figma: cian / ámbar / verde). Los rubros SCIAN no traen
+/** Paleta del chip de rubro y del avatar (Figma: cian / ámbar / verde). Los rubros del catálogo no traen
  * color, así que sale determinística del código del primer rubro — mismo rubro, mismo color.
  * ponytail: suma de char codes mod 3; mapear sector → color si diseño lo define. */
 const RUBRO_PALETTES = ['accent', 'warning', 'success'] as const;

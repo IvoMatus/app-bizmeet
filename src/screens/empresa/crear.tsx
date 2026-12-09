@@ -9,6 +9,7 @@ import { useAuthToken } from '@/hooks/use-auth-token';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
 import { useTheme } from '@/hooks/use-theme';
 
+import { RubroSelectField } from '@/components/company/company-edit-sections';
 import { DOCUMENT_TYPE_LABEL, KybDocumentsField, type KybDocuments } from '@/components/company/kyb-documents-field';
 import {
   DiscardButton,
@@ -180,15 +181,7 @@ export default function CrearEmpresaScreen() {
             name="industry"
             rules={REQUIRED}
             render={({ field, fieldState }) => (
-              <FormField
-                label="Rubro"
-                required
-                placeholder="Tecnología, Retail, Manufactura…"
-                value={field.value}
-                onChangeText={field.onChange}
-                onBlur={field.onBlur}
-                error={fieldState.error?.message}
-              />
+              <RubroSelectField value={field.value} onChange={field.onChange} error={fieldState.error?.message} />
             )}
           />
           <Controller

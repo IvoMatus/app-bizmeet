@@ -21,7 +21,7 @@ export function toCompany({ company, rol }: MyCompany): Company {
   return {
     id: company.id,
     name: company.name,
-    industry: company.industry,
+    industry: company.industry.nombre,
     tipo: company.tipo,
     planType: company.plan,
     verified: company.verified,

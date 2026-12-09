@@ -1,4 +1,4 @@
-import type { CompanyDetailMiembro, SocialMedia, SocialMediaKey } from '@/utils/api';
+import type { CompanyDetailMiembro, ProductoRef, RubroCodigo, SocialMedia, SocialMediaKey } from '@/utils/api';
 
 // Llamadas de Editar Empresa, aparte de api.ts para no pisarse con quien edita ese archivo. Mismo
 // patrón que api.ts (fetch + Bearer de Clerk; el patch global de fetch que reporta el resultado de
@@ -13,8 +13,8 @@ export type CompanyMemberView = CompanyDetailMiembro & {
   pais: 'MX';
   logoUrl: string | null;
   queHacemos: string | null;
-  ofrecemos: string[];
-  buscamos: string[];
+  ofrecemos: ProductoRef[];
+  buscamos: ProductoRef[];
   galeria: GalleryPhoto[];
   direccionComercial: string | null;
   telefono: string | null;
@@ -26,13 +26,14 @@ export type CompanyMemberView = CompanyDetailMiembro & {
 /** Body de PATCH /companies/:id: todo opcional; null vacía un opcional, [] vacía una lista. */
 export type UpdateCompanyInput = Partial<{
   name: string;
-  industry: string;
+  industry: RubroCodigo;
   pais: 'MX';
   rfc: string;
   direccionComercial: string | null;
   telefono: string | null;
   correo: string | null;
   queHacemos: string | null;
+  /** Ids del diccionario de productos ('AGR-001'). */
   ofrecemos: string[];
   buscamos: string[];
   /** Se mezcla por red: la que no viene no se toca; null la borra. */

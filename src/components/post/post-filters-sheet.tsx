@@ -17,7 +17,7 @@ export const EMPTY_FILTERS: AppliedFilters = { query: '', typeKeys: [], industri
 type PostFiltersSheetProps = {
   visible: boolean;
   initial: AppliedFilters;
-  /** Catálogo SCIAN (PA-10) — `null` mientras carga. `AppliedFilters.industries` guarda códigos. */
+  /** Catálogo de rubros (13) — `null` mientras carga. `AppliedFilters.industries` guarda códigos. */
   industries: Rubro[] | null;
   onApply: (filters: AppliedFilters) => void;
   onClose: () => void;

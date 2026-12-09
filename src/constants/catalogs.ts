@@ -1,8 +1,8 @@
 import MX from './regions/MX.json';
 
 /** Catálogos compartidos por el registro (paso 1) y Editar perfil.
- * ponytail: listas fijas hasta que el backend publique catálogos de países/idiomas (hoy solo
- * existe GET /catalogs/rubros). */
+ * ponytail: listas fijas hasta que el backend publique catálogos de países/idiomas (los que vienen
+ * de la API: GET /catalogs/rubros, /catalogs/productos y /catalogs/cargos — ver utils/api.ts). */
 export const LANGUAGES = ['Español', 'Inglés', 'Portugués'];
 
 type RegionCatalog = {

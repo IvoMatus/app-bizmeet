@@ -4,7 +4,7 @@ import { useAuthToken } from '@/hooks/use-auth-token';
 
 import { fetchRubros, type Rubro } from '@/utils/api';
 
-// Cache en memoria compartida entre pantallas — el catálogo SCIAN (PA-10) es el mismo para
+// Cache en memoria compartida entre pantallas — el catálogo de rubros es el mismo para
 // todos, así que una sola pantalla lo pide y el resto lo reusa en vez de refetchear.
 let cached: Rubro[] | null = null;
 let pending: Promise<Rubro[]> | null = null;
@@ -24,7 +24,8 @@ function load(token: string): Promise<Rubro[]> {
   return pending;
 }
 
-/** Catálogo de rubros/sectores (PA-10): código + nombre, nunca texto libre. */
+/** Catálogo cerrado de rubros (13): código + nombre + descripción, nunca texto libre. Lo usan el
+ * Muro/publicaciones y el rubro de la empresa. */
 export function useRubrosCatalog() {
   const getToken = useAuthToken();
   const [rubros, setRubros] = useState<Rubro[] | null>(cached);
