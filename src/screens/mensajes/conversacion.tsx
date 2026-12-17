@@ -201,7 +201,7 @@ export default function ConversacionScreen() {
         )}
 
         {notice && <View style={styles.notices}>{notice}</View>}
-        {companyId && <ChatInputDock companyId={companyId} disabledReason={readOnly ?? (noQuota ? NO_QUOTA : null)} onSend={onSend} />}
+        {companyId && <ChatInputDock companyId={companyId} initialText={params.borrador} disabledReason={readOnly ?? (noQuota ? NO_QUOTA : null)} onSend={onSend} />}
       </SafeAreaView>
     </ThemedView>
   );

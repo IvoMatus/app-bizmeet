@@ -39,6 +39,8 @@ type ChatInputDockProps = {
   /** Motivo por el que no se puede escribir (solo lectura, sin cupo): deshabilita el dock y se
    * lee como hint del input y de los botones. */
   disabledReason?: string | null;
+  /** Texto con el que arranca el input (editable). Solo se lee al montar. */
+  initialText?: string;
   /** true = enviado (limpia el dock). Los errores los muestra quien llama. */
   onSend: (input: MensajeInput) => Promise<boolean>;
 };
@@ -49,10 +51,10 @@ type ChatInputDockProps = {
  * ponytail: un adjunto por mensaje (el backend acepta 5) — sumar una fila si producto lo pide.
  * El teclado lo resuelve el KeyboardAvoidingView global de _layout.tsx.
  */
-export function ChatInputDock({ companyId, disabledReason, onSend }: ChatInputDockProps) {
+export function ChatInputDock({ companyId, disabledReason, initialText, onSend }: ChatInputDockProps) {
   const theme = useTheme();
   const getToken = useAuthToken();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText ?? '');
   const [pending, setPending] = useState<Pending | null>(null);
   const [sending, setSending] = useState(false);
   const disabled = !!disabledReason;

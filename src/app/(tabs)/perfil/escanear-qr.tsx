@@ -1,3 +1,4 @@
+import { useAuth } from '@clerk/expo';
 import { requireOptionalNativeModule } from 'expo';
 import type { BarcodeScanningResult } from 'expo-camera';
 import { router, useIsFocused } from 'expo-router';
@@ -8,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BenefitButton } from '@/components/benefits/shared/benefit-button';
 import { personaLine, type ConversationParams } from '@/components/messages/messages-data';
+import { qrBorrador } from '@/components/messages/qr-borrador';
 import { DetailHeader } from '@/components/navigation/detail-header';
 import { StatusPill } from '@/components/profile/profile-primitives';
 import { ThemedText } from '@/components/themed-text';
@@ -17,7 +19,7 @@ import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useAuthToken } from '@/hooks/use-auth-token';
 import { useTheme } from '@/hooks/use-theme';
-import { cargoTexto, fetchContactQr, type ContactQrView } from '@/utils/api';
+import { cargoTexto, fetchContactQr, fetchUserProfile, type ContactQrView } from '@/utils/api';
 
 // ponytail: en dev expo-router evalúa TODAS las rutas al arrancar y expo-camera exige su módulo
 // nativo al importarse: con un APK/dev client previo a expo-camera se caía la app entera. Pasar a
@@ -28,7 +30,7 @@ const camera: typeof import('expo-camera') | null = requireOptionalNativeModule(
 type Scan =
   | { state: 'scanning' }
   | { state: 'loading' }
-  | { state: 'found'; qrToken: string; view: ContactQrView }
+  | { state: 'found'; qrToken: string; view: ContactQrView; miNombre: string | null }
   | { state: 'error'; message: string };
 
 /**
@@ -52,6 +54,7 @@ export default function EscanearQrScreen() {
 function Scanner({ camera }: { camera: typeof import('expo-camera') }) {
   const theme = useTheme();
   const getToken = useAuthToken();
+  const { userId } = useAuth();
   const focused = useIsFocused();
   const { active } = useActiveCompany();
   const companyId = active?.company.id;
@@ -67,7 +70,13 @@ function Scanner({ camera }: { camera: typeof import('expo-camera') }) {
     try {
       const token = await getToken();
       if (!token) throw new Error('No se pudo obtener la sesión.');
-      setScan({ state: 'found', qrToken: data, view: await fetchContactQr(data, companyId, token) });
+      const [view, perfil] = await Promise.all([
+        fetchContactQr(data, companyId, token),
+        // Solo para el borrador del chat: si falla, sale sin nombre en vez de trabar el escaneo.
+        userId ? fetchUserProfile(userId, token).catch(() => null) : null,
+      ]);
+      const miNombre = perfil && [perfil.nombre, perfil.apellidoPaterno].filter(Boolean).join(' ');
+      setScan({ state: 'found', qrToken: data, view, miNombre });
     } catch (e) {
       setScan({ state: 'error', message: (e as Error).message });
     }
@@ -78,7 +87,7 @@ function Scanner({ camera }: { camera: typeof import('expo-camera') }) {
     setScan({ state: 'scanning' });
   }
 
-  function write(qrToken: string, view: ContactQrView) {
+  function write(qrToken: string, view: ContactQrView, miNombre: string | null) {
     // Con chat previo también va `qrToken`: su primer envío lo pasa a QR (sin reglas de plan).
     const params: ConversationParams = view.conversationId
       ? { id: view.conversationId, qrToken }
@@ -91,6 +100,8 @@ function Scanner({ camera }: { camera: typeof import('expo-camera') }) {
           destUserId: view.userId,
           destCompanyId: view.companyId,
           qrToken,
+          // Solo en la nueva: un chat existente se reabre sin borrador.
+          borrador: qrBorrador(miNombre, active?.company.name),
         };
     // Igual que "Contactar": cambia a Mensajes con la bandeja debajo.
     router.push({ pathname: '/conversacion/[id]', params }, { withAnchor: true });
@@ -153,7 +164,7 @@ function Scanner({ camera }: { camera: typeof import('expo-camera') }) {
       </View>
     );
   } else {
-    const { view, qrToken } = scan;
+    const { view, qrToken, miNombre } = scan;
     body = (
       <View style={styles.centeredBlock}>
         <View
@@ -181,7 +192,7 @@ function Scanner({ camera }: { camera: typeof import('expo-camera') }) {
         <BenefitButton
           label="Escribir"
           icon={{ ios: 'bubble.left', android: 'chat_bubble_outline', web: 'chat_bubble' }}
-          onPress={() => write(qrToken, view)}
+          onPress={() => write(qrToken, view, miNombre)}
           style={styles.stretch}
         />
         <BenefitButton label="Escanear otro QR" variant="outline" onPress={scanAgain} style={styles.stretch} />
