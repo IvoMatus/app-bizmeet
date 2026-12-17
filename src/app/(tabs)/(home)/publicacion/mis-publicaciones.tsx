@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -72,14 +72,12 @@ function MyPostCard({ post, rubros }: { post: PostView; rubros: Rubro[] | null }
       </ThemedText>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Editar ${post.titulo} (próximamente)`}
-        // TODO: navegar a editar publicación cuando exista la ruta (RN-PUB-02: el cupo
-        // consumido al crear no se devuelve, pero sí se puede editar el contenido).
-        disabled
-        accessibilityState={{ disabled: true }}
+        accessibilityLabel={`Editar ${post.titulo}`}
+        // Crear Publicación en modo edición (RN-PUB-02: editar no devuelve ni consume cupo).
+        onPress={() => router.push({ pathname: '/publicacion/crear', params: { companyId: post.companyId, postId: post.id } })}
         style={[styles.editButton, { backgroundColor: theme.surfaceInset }]}>
-        <SymbolView tintColor={theme.textMuted} name={{ ios: 'pencil', android: 'edit', web: 'edit' }} size={14} />
-        <ThemedText type="small" style={{ color: theme.textMuted, fontWeight: '600' }}>
+        <SymbolView tintColor={theme.textPrimary} name={{ ios: 'pencil', android: 'edit', web: 'edit' }} size={14} />
+        <ThemedText type="small" style={{ color: theme.textPrimary, fontWeight: '600' }}>
           Editar
         </ThemedText>
       </Pressable>
@@ -132,9 +130,8 @@ export default function MisPublicacionesScreen() {
       .catch((e: Error) => setPostsError(e.message));
   }, [getToken, loadQuota]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Al enfocar (no solo al montar): vuelve de Editar con los cambios ya guardados.
+  useFocusEffect(load);
 
   return (
     <ThemedView type="screenBackground" style={styles.flex}>

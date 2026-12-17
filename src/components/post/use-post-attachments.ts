@@ -129,6 +129,11 @@ export function usePostAttachments(companyId: string) {
     [attachments, start]
   );
 
+  /** Edición: arranca con los adjuntos ya guardados (subidos: `done` con su key; `url` firmada para verlos). */
+  const seed = useCallback((adjuntos: AdjuntoView[]) => {
+    setAttachments(adjuntos.map((a) => ({ uri: a.url ?? a.key, tipo: a.tipo, mimeType: '', key: a.key, url: a.url, status: 'done' })));
+  }, []);
+
   const remove = useCallback((uri: string) => {
     setAttachments((prev) => prev.filter((a) => a.uri !== uri));
   }, []);
@@ -147,6 +152,7 @@ export function usePostAttachments(companyId: string) {
     addVideo,
     remove,
     retry,
+    seed,
     uploading: attachments.some((a) => a.status === 'uploading'),
   };
 }

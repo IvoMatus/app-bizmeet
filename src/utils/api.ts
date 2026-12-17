@@ -678,6 +678,32 @@ export async function createPost(input: CreatePostInput, token: string): Promise
   return response.json();
 }
 
+/** Solo lo que cambió (lo que no se manda no cambia). Tipo, subtipo y rubros no son editables:
+ * mandarlos da 400 (definen el cupo consumido). */
+export type UpdatePostInput = { companyId: string } & Partial<
+  Pick<CreatePostInput, 'titulo' | 'descripcion' | 'adjuntos' | 'socialMediaKeys' | 'impactMetrics'>
+>;
+
+/**
+ * PATCH /posts/:id — contrato de backend-dev (RN-PUB-02). `companyId` = empresa activa, que tiene
+ * que ser la autora. Mismas validaciones que POST /posts. `adjuntos` REEMPLAZA la lista completa
+ * (las keys que se conservan + las nuevas de POST /posts/media; `[]` la vacía). No consume cupo.
+ * 200 con la publicación completa. 400 validación o body sin campos editables; 403 empresa
+ * bloqueada o no miembro activo; 404 no existe, no está PUBLICADA o no es de esa empresa.
+ */
+export async function updatePost(id: string, input: UpdatePostInput, token: string): Promise<PostView> {
+  const response = await fetch(`${API_URL}/posts/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message ?? `No se pudo guardar la publicación (${response.status}).`);
+  }
+  return response.json();
+}
+
 export type CupoDecision = { permitida: boolean; saldo: number; limite: number; motivo?: string };
 export type PostQuotaView = { periodo: string; cupos: Record<TipoPublicacion, CupoDecision> };
 

@@ -24,7 +24,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useTheme } from '@/hooks/use-theme';
-import { createPost, fetchPostQuota, type AdjuntoView, type PostQuotaView, type Rubro, type SocialMediaKey } from '@/utils/api';
+import { createPost, fetchPost, fetchPostQuota, updatePost, type AdjuntoView, type PostQuotaView, type PostView, type Rubro, type SocialMediaKey, type UpdatePostInput } from '@/utils/api';
 
 type CreatePostForm = ImpactMetricsValues & {
   title: string;
@@ -33,13 +33,15 @@ type CreatePostForm = ImpactMetricsValues & {
   socialMediaKeys: SocialMediaKey[];
 };
 
-/** RN-PUB-03: saldo por tipo, siempre contra el backend — sin valor fijo en el componente. */
-function useQuota(companyId: string) {
+/** RN-PUB-03: saldo por tipo, siempre contra el backend — sin valor fijo en el componente.
+ * `null` (edición): no se pide — editar no muestra ni descuenta cupo. */
+function useQuota(companyId: string | null) {
   const getToken = useAuthToken();
   const [quota, setQuota] = useState<PostQuotaView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
+    if (!companyId) return;
     getToken()
       .then((token) => {
         if (!token) throw new Error('No se pudo obtener la sesión.');
@@ -105,18 +107,20 @@ function QuotaBadge({ chip, quota, error, onRetry }: { chip: PostTypeChip; quota
   );
 }
 
-function TypeSelector({ selected, onSelect }: { selected: PostTypeChip; onSelect: (chip: PostTypeChip) => void }) {
+/** `locked` (edición): solo el tipo elegido, sin poder cambiarlo. */
+function TypeSelector({ selected, onSelect, locked }: { selected: PostTypeChip; onSelect: (chip: PostTypeChip) => void; locked?: boolean }) {
   const theme = useTheme();
   return (
     <View style={styles.chipsRow}>
-      {POST_TYPE_CHIPS.map((chip) => {
+      {(locked ? [selected] : POST_TYPE_CHIPS).map((chip) => {
         const active = chip.key === selected.key;
         return (
           <Pressable
             key={chip.key}
             accessibilityRole="radio"
-            accessibilityState={{ selected: active }}
+            accessibilityState={{ selected: active, disabled: locked }}
             accessibilityLabel={chip.label}
+            disabled={locked}
             onPress={() => onSelect(chip)}
             style={[
               styles.chip,
@@ -139,6 +143,7 @@ function IndustrySelector({
   error,
   onRetry,
   saldoDisponible,
+  locked,
 }: {
   control: Control<CreatePostForm>;
   rubros: Rubro[] | null;
@@ -146,6 +151,8 @@ function IndustrySelector({
   onRetry: () => void;
   /** Saldo del tipo seleccionado (RN-PUB-01: cada rubro consume 1 cupo propio). `null` = desconocido. */
   saldoDisponible: number | null;
+  /** Edición: solo los rubros elegidos, sin poder cambiarlos. */
+  locked?: boolean;
 }) {
   const theme = useTheme();
   const { field } = useController({ control, name: 'industries' });
@@ -170,9 +177,11 @@ function IndustrySelector({
   return (
     <View style={styles.field}>
       <ThemedText type="smallBold">Rubro o Sector Industrial*</ThemedText>
-      <ThemedText type="small" style={{ color: theme.textMuted }}>
-        Cada rubro adicional consume 1 cupo de publicaciones de este tipo este mes.
-      </ThemedText>
+      {!locked && (
+        <ThemedText type="small" style={{ color: theme.textMuted }}>
+          Cada rubro adicional consume 1 cupo de publicaciones de este tipo este mes.
+        </ThemedText>
+      )}
 
       {error && (
         <Pressable onPress={onRetry} accessibilityRole="button" accessibilityLabel="Reintentar cargar rubros">
@@ -184,14 +193,15 @@ function IndustrySelector({
       {!rubros && !error && <ActivityIndicator color={theme.accent} />}
 
       <View style={styles.chipsRow}>
-        {rubros?.map((rubro) => {
+        {rubros?.filter((rubro) => !locked || selected.includes(rubro.codigo)).map((rubro) => {
           const active = selected.includes(rubro.codigo);
           return (
             <Pressable
               key={rubro.codigo}
               accessibilityRole="checkbox"
-              accessibilityState={{ checked: active }}
+              accessibilityState={{ checked: active, disabled: locked }}
               accessibilityLabel={rubro.nombre}
+              disabled={locked}
               onPress={() => toggle(rubro.codigo)}
               style={[
                 styles.chip,
@@ -302,12 +312,24 @@ function MediaSection({
   );
 }
 
-/** Crear Publicación (T3.1) — tipo, saldo del mes (RN-PUB-03), multimedia y especificaciones. */
+/** Métricas como las manda la API (recortadas, sin `caption` vacío). Sirve también para comparar. */
+function apiMetrics(metrics: { label: string; value: string; caption: string | null }[]) {
+  return metrics.map(({ label, value, caption }) => ({
+    label: label.trim(),
+    value: value.trim(),
+    ...(caption?.trim() && { caption: caption.trim() }),
+  }));
+}
+
+/** Crear Publicación (T3.1) — tipo, saldo del mes (RN-PUB-03), multimedia y especificaciones.
+ * Con `postId` es Editar Publicación (RN-PUB-02, PATCH /posts/:id): texto, media, redes y
+ * métricas; tipo y rubros de solo lectura (definen el cupo consumido) y sin saldo ni cupo. */
 export default function CrearPublicacionScreen() {
   const theme = useTheme();
   const getToken = useAuthToken();
-  const { companyId } = useLocalSearchParams<{ companyId: string }>();
-  const { control, handleSubmit } = useForm<CreatePostForm>({
+  const { companyId, postId } = useLocalSearchParams<{ companyId: string; postId?: string }>();
+  const editing = !!postId;
+  const { control, handleSubmit, reset } = useForm<CreatePostForm>({
     defaultValues: { title: '', description: '', industries: [], socialMediaKeys: [], impactMetrics: [] },
   });
   const { field: socialField } = useController({ control, name: 'socialMediaKeys' });
@@ -316,22 +338,58 @@ export default function CrearPublicacionScreen() {
   const { companies } = useActiveCompany();
   const companySocialMedia = companies?.find((m) => m.company.id === companyId)?.company.socialMedia;
   const [selectedType, setSelectedType] = useState<PostTypeChip>(POST_TYPE_CHIPS[0]);
-  const { attachments, add: addPhoto, addVideo, remove: removeAttachment, retry: retryAttachment, uploading } =
+  const { attachments, add: addPhoto, addVideo, remove: removeAttachment, retry: retryAttachment, seed: seedAttachments, uploading } =
     usePostAttachments(companyId);
   const [submitting, setSubmitting] = useState(false);
   const { isDirty: formIsDirty } = useFormState({ control });
-  const allowExit = useDiscardGuard(formIsDirty || attachments.length > 0, {
-    title: '¿Descartar publicación?',
+
+  // Edición: la publicación guardada. El formulario se muestra recién cuando llega.
+  const [post, setPost] = useState<PostView | null>(null);
+  const [postError, setPostError] = useState<string | null>(null);
+  const loadPost = useCallback(() => {
+    if (!postId) return;
+    getToken()
+      .then((token) => {
+        if (!token) throw new Error('No se pudo obtener la sesión.');
+        return fetchPost(postId, token, companyId);
+      })
+      .then((detail) => {
+        if (detail.vista !== 'COMPLETA') throw new Error('No se pudo cargar la publicación.');
+        const saved = detail.post;
+        reset({
+          title: saved.titulo,
+          description: saved.descripcion,
+          industries: saved.rubros,
+          socialMediaKeys: saved.socialMediaKeys,
+          impactMetrics: saved.impactMetrics.map((m) => ({ label: m.label, value: m.value, caption: m.caption ?? '' })),
+        });
+        // "producto/servicio" es un solo chip: la API puede guardar PRODUCTO o SERVICIO.
+        setSelectedType(
+          POST_TYPE_CHIPS.find((c) => c.tipo === saved.tipo && (c.subtipo === 'TRABAJO') === (saved.subtipo === 'TRABAJO')) ?? POST_TYPE_CHIPS[0]
+        );
+        seedAttachments(saved.adjuntos);
+        setPost(saved);
+      })
+      .catch((e: Error) => setPostError(e.message));
+  }, [postId, companyId, getToken, reset, seedAttachments]);
+  useEffect(loadPost, [loadPost]);
+
+  const attachmentsChanged = editing
+    ? attachments.map((a) => a.key ?? a.uri).join('|') !== post?.adjuntos.map((a) => a.key).join('|')
+    : attachments.length > 0;
+  const hasChanges = formIsDirty || attachmentsChanged;
+  const allowExit = useDiscardGuard(hasChanges, {
+    title: editing ? '¿Descartar cambios?' : '¿Descartar publicación?',
     message: 'Perderás los cambios no guardados.',
   });
 
-  const { quota, error: quotaError, reload: reloadQuota } = useQuota(companyId);
+  const { quota, error: quotaError, reload: reloadQuota } = useQuota(editing ? null : companyId);
   const { rubros, error: rubrosError, reload: reloadRubros } = useRubrosCatalog();
   const { blocked, error: blockedError } = useCompanyBlocked(companyId);
 
   const typeQuota = quota?.cupos[selectedType.tipo];
   const outOfQuota = typeQuota ? !typeQuota.permitida || typeQuota.saldo <= 0 : false;
-  const canPublish = !outOfQuota && !!quota && !quotaError && !blocked && !uploading;
+  const canPublish = !blocked && !uploading && (editing ? !!post && hasChanges : !outOfQuota && !!quota && !quotaError);
 
   function onSubmit(data: CreatePostForm) {
     if (!canPublish || submitting) return;
@@ -341,6 +399,44 @@ export default function CrearPublicacionScreen() {
       .filter((a): a is typeof a & { key: string } => a.status === 'done' && a.key !== null)
       .sort((a, b) => Number(a.tipo === 'VIDEO') - Number(b.tipo === 'VIDEO'))
       .map((a) => ({ tipo: a.tipo, key: a.key }));
+
+    if (postId) {
+      // Solo lo que cambió, para no pisar cambios hechos desde otro lado.
+      const patch: UpdatePostInput = { companyId };
+      if (data.title !== post?.titulo) patch.titulo = data.title;
+      if (data.description !== post?.descripcion) patch.descripcion = data.description;
+      if (attachmentsChanged) patch.adjuntos = adjuntos;
+      if (data.socialMediaKeys.join() !== post?.socialMediaKeys.join()) patch.socialMediaKeys = data.socialMediaKeys;
+      const metrics = apiMetrics(data.impactMetrics);
+      if (JSON.stringify(metrics) !== JSON.stringify(apiMetrics(post?.impactMetrics ?? []))) patch.impactMetrics = metrics;
+      // Solo espacios agregados: nada editable cambió y la API daría 400 por body vacío.
+      if (Object.keys(patch).length === 1) {
+        setSubmitting(false);
+        allowExit();
+        router.back();
+        return;
+      }
+      getToken()
+        .then((token) => {
+          if (!token) throw new Error('No se pudo obtener la sesión.');
+          return updatePost(postId, patch, token);
+        })
+        .then(() =>
+          showAlert('Publicación actualizada', `Se guardaron los cambios de "${data.title}".`, [
+            {
+              text: 'OK',
+              onPress: () => {
+                allowExit();
+                router.back();
+              },
+            },
+          ])
+        )
+        .catch((e: Error) => showAlert('No se pudieron guardar los cambios', e.message))
+        .finally(() => setSubmitting(false));
+      return;
+    }
+
     getToken()
       .then((token) => {
         if (!token) throw new Error('No se pudo obtener la sesión.');
@@ -354,13 +450,7 @@ export default function CrearPublicacionScreen() {
             descripcion: data.description,
             adjuntos,
             ...(data.socialMediaKeys.length > 0 && { socialMediaKeys: data.socialMediaKeys }),
-            ...(data.impactMetrics.length > 0 && {
-              impactMetrics: data.impactMetrics.map(({ label, value, caption }) => ({
-                label: label.trim(),
-                value: value.trim(),
-                ...(caption.trim() && { caption: caption.trim() }),
-              })),
-            }),
+            ...(data.impactMetrics.length > 0 && { impactMetrics: apiMetrics(data.impactMetrics) }),
           },
           token
         );
@@ -389,11 +479,13 @@ export default function CrearPublicacionScreen() {
       <SafeAreaView style={styles.flex} edges={['top']}>
         <View style={styles.header}>
           <View>
-            <ThemedText type="small" style={{ color: theme.accent, fontWeight: '700' }}>
-              Paso 1 de 2
-            </ThemedText>
-            <ThemedText type="smallBold" style={{ color: theme.textPrimary, fontSize: 18 }}>
-              Crear Publicación
+            {!editing && (
+              <ThemedText type="small" style={{ color: theme.accent, fontWeight: '700' }}>
+                Paso 1 de 2
+              </ThemedText>
+            )}
+            <ThemedText type="smallBold" accessibilityRole="header" style={{ color: theme.textPrimary, fontSize: 18 }}>
+              {editing ? 'Editar Publicación' : 'Crear Publicación'}
             </ThemedText>
           </View>
           <Pressable
@@ -407,7 +499,7 @@ export default function CrearPublicacionScreen() {
 
         {blocked && (
           <ThemedText type="small" style={{ color: theme.error, textAlign: 'center', paddingHorizontal: Spacing.three }}>
-            Tu empresa está bloqueada y no puede publicar.
+            Tu empresa está bloqueada y no puede {editing ? 'editar publicaciones' : 'publicar'}.
           </ThemedText>
         )}
         {blockedError && (
@@ -416,48 +508,78 @@ export default function CrearPublicacionScreen() {
           </ThemedText>
         )}
 
-        <ScrollView contentContainerStyle={styles.content}>
-          <ThemedText type="smallBold">Tipo de Publicación*</ThemedText>
-          <TypeSelector selected={selectedType} onSelect={setSelectedType} />
-          <QuotaBadge chip={selectedType} quota={quota} error={quotaError} onRetry={reloadQuota} />
-
-          <MediaSection attachments={attachments} add={addPhoto} addVideo={addVideo} remove={removeAttachment} retry={retryAttachment} />
-
-          <ThemedText type="smallBold">Especificaciones</ThemedText>
-          <FormInput control={control} name="title" label="Título*" placeholder="Ej. Ofrezco servicio de auditoría" rules={{ required: 'Requerido' }} />
-          <IndustrySelector
-            control={control}
-            rubros={rubros}
-            error={rubrosError}
-            onRetry={reloadRubros}
-            saldoDisponible={typeQuota?.saldo ?? null}
-          />
-          <FormInput
-            control={control}
-            name="description"
-            label="Descripción*"
-            placeholder="Describe tu publicación"
-            multiline
-            rows={4}
-            rules={{ required: 'Requerido' }}
-          />
-          {/* Control es invariante en su tipo: el sub-form tipado aparte necesita el cast. */}
-          <ImpactMetricsEditor control={control as unknown as Control<ImpactMetricsValues>} />
-          <SocialMediaSelector socialMedia={companySocialMedia} value={socialField.value} onChange={socialField.onChange} />
-        </ScrollView>
+        {editing && !post ? (
+          postError ? (
+            <Pressable
+              onPress={() => {
+                setPostError(null);
+                loadPost();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`${postError} Reintentar`}
+              style={styles.flex}>
+              <ThemedText style={{ color: theme.textMuted, textAlign: 'center', marginTop: Spacing.five, paddingHorizontal: Spacing.three }}>
+                {postError} Toca para reintentar.
+              </ThemedText>
+            </Pressable>
+          ) : (
+            <ActivityIndicator color={theme.accent} accessibilityLabel="Cargando publicación" style={styles.flex} />
+          )
+        ) : (
+          <ScrollView contentContainerStyle={styles.content}>
+            <ThemedText type="smallBold">Tipo de Publicación*</ThemedText>
+            <TypeSelector selected={selectedType} onSelect={setSelectedType} locked={editing} />
+            {editing ? (
+              <ThemedText type="small" themeColor="textMuted" style={styles.lockedNote}>
+                El tipo y los rubros no se pueden cambiar: definen el cupo que usó la publicación.
+              </ThemedText>
+            ) : (
+              <QuotaBadge chip={selectedType} quota={quota} error={quotaError} onRetry={reloadQuota} />
+            )}
+  
+            <MediaSection attachments={attachments} add={addPhoto} addVideo={addVideo} remove={removeAttachment} retry={retryAttachment} />
+  
+            <ThemedText type="smallBold">Especificaciones</ThemedText>
+            <FormInput control={control} name="title" label="Título*" placeholder="Ej. Ofrezco servicio de auditoría" rules={{ required: 'Requerido' }} />
+            <IndustrySelector
+              control={control}
+              rubros={rubros}
+              error={rubrosError}
+              onRetry={reloadRubros}
+              saldoDisponible={typeQuota?.saldo ?? null}
+              locked={editing}
+            />
+            <FormInput
+              control={control}
+              name="description"
+              label="Descripción*"
+              placeholder="Describe tu publicación"
+              multiline
+              rows={4}
+              rules={{ required: 'Requerido' }}
+            />
+            {/* Control es invariante en su tipo: el sub-form tipado aparte necesita el cast. */}
+            <ImpactMetricsEditor control={control as unknown as Control<ImpactMetricsValues>} />
+            <SocialMediaSelector socialMedia={companySocialMedia} value={socialField.value} onChange={socialField.onChange} />
+          </ScrollView>
+        )}
 
         <View style={styles.footer}>
           <PrimaryButton
             label={
               submitting
-                ? 'Publicando…'
+                ? editing
+                  ? 'Guardando…'
+                  : 'Publicando…'
                 : blocked
                   ? 'Empresa bloqueada'
                   : outOfQuota
                     ? 'Sin cupo disponible'
                     : uploading
                       ? 'Subiendo archivos…'
-                      : 'Publicar'
+                      : editing
+                        ? 'Guardar cambios'
+                        : 'Publicar'
             }
             onPress={handleSubmit(onSubmit)}
             disabled={!canPublish || submitting}
@@ -518,6 +640,9 @@ const styles = StyleSheet.create({
     borderRadius: 9999,
     borderWidth: 1,
     minHeight: 44,
+  },
+  lockedNote: {
+    marginBottom: Spacing.three,
   },
   quotaBadge: {
     borderRadius: Spacing.two,
