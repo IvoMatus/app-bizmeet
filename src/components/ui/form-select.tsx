@@ -84,7 +84,7 @@ export function FormSelect<
       </Pressable>
 
       {/* ponytail: montado solo mientras `open` es true (en vez de un <Modal> siempre presente
-          que alterna `visible`) — con varios FormSelect en la misma pantalla (tipo/formaJuridica/
+          que alterna `visible`) — con varios FormSelect en la misma pantalla (rubro/
           plan en Crear Empresa), un <Modal visible={false}> igual queda en el árbol con su propio
           Dialog nativo en Android, y el fade-out de ese Dialog puede solaparse un frame con la
           apertura del siguiente select, dejando ver contenido de fondo (el campo recién

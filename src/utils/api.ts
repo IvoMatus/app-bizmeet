@@ -238,8 +238,9 @@ export type CreateCompanyInput = {
   rfc: string;
   /** Código del catálogo de rubros (`fetchRubros`). */
   industry: RubroCodigo;
-  tipo: 'CLUB' | 'CLIENTE' | 'PARTNER';
-  formaJuridica?: 'JURIDICA' | 'NATURAL';
+  /** RN-PAR-01: desde la app solo se crean Clientes; Club y Partners los crea el Club en el backoffice (la API rechaza otro tipo con 400). */
+  tipo: 'CLIENTE';
+  formaJuridica: 'JURIDICA' | 'NATURAL';
   /** v4: solo planes pagados al crear — "Red Privada" llega por invitación de un Partner. */
   plan: 'EMPRENDIMIENTO' | 'EMPRESA' | 'PREMIUM';
 };

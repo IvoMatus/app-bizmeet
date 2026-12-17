@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useRef, useState } from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useAuthToken } from '@/hooks/use-auth-token';
@@ -32,16 +32,9 @@ type CrearEmpresaForm = {
   name: string;
   rfc: string;
   industry: string;
-  tipo: CreateCompanyInput['tipo'] | '';
   formaJuridica: FormaJuridica;
   plan: CreateCompanyInput['plan'] | '';
 };
-
-// El Club no se crea desde la app: hay uno solo (seed del backend) y POST /companies lo rechaza.
-const TIPO_OPTIONS: FormSelectOption<CreateCompanyInput['tipo']>[] = [
-  { label: 'Cliente', value: 'CLIENTE' },
-  { label: 'Partner', value: 'PARTNER' },
-];
 
 const PLAN_OPTIONS: FormSelectOption<CreateCompanyInput['plan']>[] = [
   { label: 'Emprendimiento', value: 'EMPRENDIMIENTO' },
@@ -64,10 +57,8 @@ export default function CrearEmpresaScreen() {
     setError,
     formState: { isDirty },
   } = useForm<CrearEmpresaForm>({
-    defaultValues: { name: '', rfc: '', industry: '', tipo: '', formaJuridica: 'JURIDICA', plan: '' },
+    defaultValues: { name: '', rfc: '', industry: '', formaJuridica: 'JURIDICA', plan: '' },
   });
-  const tipo = useWatch({ control, name: 'tipo' });
-  const requiereFormaJuridica = tipo === 'CLIENTE';
   const allowExit = useDiscardGuard(isDirty || Object.keys(documentos).length > 0, {
     title: '¿Descartar la empresa?',
     message: 'Perderás los datos y documentos que cargaste.',
@@ -89,8 +80,8 @@ export default function CrearEmpresaScreen() {
           name: data.name,
           rfc: data.rfc,
           industry: data.industry,
-          tipo: data.tipo as CreateCompanyInput['tipo'],
-          formaJuridica: requiereFormaJuridica ? data.formaJuridica : undefined,
+          tipo: 'CLIENTE', // RN-PAR-01: los Partners solo los crea el Club desde el backoffice.
+          formaJuridica: data.formaJuridica,
           plan: data.plan as CreateCompanyInput['plan'],
         },
         token,
@@ -186,56 +177,39 @@ export default function CrearEmpresaScreen() {
           />
           <Controller
             control={control}
-            name="tipo"
-            rules={REQUIRED}
-            render={({ field, fieldState }) => (
-              <SelectField
-                label="Tipo de Empresa"
-                required
-                options={TIPO_OPTIONS}
+            name="formaJuridica"
+            render={({ field }) => (
+              <SegmentedControl<FormaJuridica>
+                accessibilityLabel="Forma jurídica"
                 value={field.value}
                 onChange={field.onChange}
-                error={fieldState.error?.message}
+                options={[
+                  {
+                    value: 'JURIDICA',
+                    label: 'Empresa Jurídica',
+                    icon: (
+                      <SymbolView
+                        name={{ ios: 'building.2', android: 'business', web: 'business' }}
+                        tintColor={field.value === 'JURIDICA' ? theme.onButtonDark : theme.textMuted}
+                        size={16}
+                      />
+                    ),
+                  },
+                  {
+                    value: 'NATURAL',
+                    label: 'Persona Natural',
+                    icon: (
+                      <SymbolView
+                        name={{ ios: 'person', android: 'person', web: 'person' }}
+                        tintColor={field.value === 'NATURAL' ? theme.onButtonDark : theme.textMuted}
+                        size={16}
+                      />
+                    ),
+                  },
+                ]}
               />
             )}
           />
-          {requiereFormaJuridica && (
-            <Controller
-              control={control}
-              name="formaJuridica"
-              render={({ field }) => (
-                <SegmentedControl<FormaJuridica>
-                  accessibilityLabel="Forma jurídica"
-                  value={field.value}
-                  onChange={field.onChange}
-                  options={[
-                    {
-                      value: 'JURIDICA',
-                      label: 'Empresa Jurídica',
-                      icon: (
-                        <SymbolView
-                          name={{ ios: 'building.2', android: 'business', web: 'business' }}
-                          tintColor={field.value === 'JURIDICA' ? theme.onButtonDark : theme.textMuted}
-                          size={16}
-                        />
-                      ),
-                    },
-                    {
-                      value: 'NATURAL',
-                      label: 'Persona Natural',
-                      icon: (
-                        <SymbolView
-                          name={{ ios: 'person', android: 'person', web: 'person' }}
-                          tintColor={field.value === 'NATURAL' ? theme.onButtonDark : theme.textMuted}
-                          size={16}
-                        />
-                      ),
-                    },
-                  ]}
-                />
-              )}
-            />
-          )}
           <Controller
             control={control}
             name="plan"
