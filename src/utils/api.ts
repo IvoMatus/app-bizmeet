@@ -945,7 +945,8 @@ export type CompanyInvitationView = {
   cargo: Cargo | null;
   invitadaPor: string;
   estado: EstadoInvitacion;
-  venceEn: string;
+  /** null: no vence (admin de un Partner, primer admin del Club). */
+  venceEn: string | null;
 };
 
 export async function fetchCompanyInvitations(companyId: string, token: string): Promise<CompanyInvitationView[]> {
@@ -999,7 +1000,8 @@ export type MyInvitationView = {
   rol: RolEmpresa;
   /** Cargo asignado por quien invita; null si no asignó. */
   cargo: Cargo | null;
-  venceEn: string;
+  /** null: no vence (admin de un Partner, primer admin del Club). */
+  venceEn: string | null;
 };
 
 export async function fetchMyInvitations(token: string): Promise<MyInvitationView[]> {

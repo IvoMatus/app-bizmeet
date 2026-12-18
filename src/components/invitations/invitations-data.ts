@@ -9,12 +9,23 @@ export type PendingInvitation = {
   proposedRole: RolEmpresa;
   /** Cargo asignado por quien invita (Gerente · Finanzas); null si no asignó. */
   cargo: Cargo | null;
-  venceEn: string;
+  /** null: no vence. */
+  venceEn: string | null;
 };
 
 export function toPendingInvitation(v: MyInvitationView): PendingInvitation {
+  // ponytail: la API vieja manda 9999-12-31 en vez de null para "no vence"; sacar este chequeo
+  // cuando esté desplegado GET /invitations/mine con `venceEn: null`.
+  const venceEn = v.venceEn && new Date(v.venceEn).getUTCFullYear() < 9999 ? v.venceEn : null;
   // `?? null`: mientras el backend no mande `cargo`, llega undefined.
-  return { id: v.id, companyName: v.companyName ?? 'Empresa', proposedRole: v.rol, cargo: v.cargo ?? null, venceEn: v.venceEn };
+  return { id: v.id, companyName: v.companyName ?? 'Empresa', proposedRole: v.rol, cargo: v.cargo ?? null, venceEn };
+}
+
+/** "Vence en N días"; null si la invitación no vence (no se muestra nada). */
+export function venceLabel(venceEn: string | null): string | null {
+  if (venceEn === null) return null;
+  const dias = Math.max(0, Math.ceil((Date.parse(venceEn) - Date.now()) / (24 * 60 * 60 * 1000)));
+  return `Vence en ${dias} día${dias === 1 ? '' : 's'}`;
 }
 
 /** Empresa a la que el usuario está vinculado (GET /companies/mine). Sin `invitedByName` —

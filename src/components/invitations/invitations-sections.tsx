@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ProfileIcon } from '@/components/profile/profile-icons';
 import { SectionCard, StatusPill } from '@/components/profile/profile-primitives';
 import { ThemedText } from '@/components/themed-text';
-import type { LinkedCompany, PendingInvitation } from '@/components/invitations/invitations-data';
+import { venceLabel, type LinkedCompany, type PendingInvitation } from '@/components/invitations/invitations-data';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { cargoTexto } from '@/utils/api';
@@ -12,7 +12,7 @@ import { cargoTexto } from '@/utils/api';
 const ROLE_LABEL = { ADMINISTRADOR: 'Administrador', INVITADO: 'Invitado' } as const;
 
 /**
- * Card de una invitación pendiente: empresa, rol propuesto y vencimiento (`GET /invitations/mine`).
+ * Card de una invitación pendiente: empresa, rol propuesto y vencimiento si tiene (`GET /invitations/mine`).
  * El mock original del Figma traía industry/location/verified/invitadoPor/mensaje/privilegios —
  * ninguno existe en el backend hoy, así que se muestran solo los campos reales.
  */
@@ -26,8 +26,7 @@ export function PendingInvitationCard({
   onReject: (invitation: PendingInvitation) => void;
 }) {
   const theme = useTheme();
-  const venceEn = new Date(invitation.venceEn);
-  const diasRestantes = Math.max(0, Math.ceil((venceEn.getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
+  const vence = venceLabel(invitation.venceEn);
 
   return (
     <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.accent }]}>
@@ -39,9 +38,11 @@ export function PendingInvitationCard({
           <ThemedText type="smallBold" themeColor="textPrimary" numberOfLines={1}>
             {invitation.companyName}
           </ThemedText>
-          <ThemedText type="small" themeColor="textMuted">
-            Vence en {diasRestantes} día{diasRestantes === 1 ? '' : 's'}
-          </ThemedText>
+          {vence && (
+            <ThemedText type="small" themeColor="textMuted">
+              {vence}
+            </ThemedText>
+          )}
         </View>
       </View>
 
