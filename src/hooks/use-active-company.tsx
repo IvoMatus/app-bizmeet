@@ -1,7 +1,10 @@
 import { useAuth } from '@clerk/expo';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 
+import { Palettes, type PaletteId } from '@/constants/theme';
 import { useAuthToken } from '@/hooks/use-auth-token';
+import { PaletteContext } from '@/hooks/use-theme';
 
 import { fetchCompanyContext, fetchMyCompanies, type CompanyContext, type MyCompany } from '@/utils/api';
 
@@ -90,15 +93,35 @@ export function ActiveCompanyProvider({ children }: { children: ReactNode }) {
 
   const pendingPayment = active?.company.estado === 'PENDIENTE_PAGO';
 
+  // Paleta de la empresa activa: sale de /companies/mine (no del context), así cambia en el mismo
+  // render que la empresa activa. Sin sesión/empresa, API vieja o id desconocido → Club.
+  const paleta = active?.paleta && Object.hasOwn(Palettes, active.paleta) ? (active.paleta as PaletteId) : 'club';
+
   const reload = useCallback(() => {
     setContextTick((t) => t + 1);
     load();
   }, [load]);
 
+  // Al volver a primer plano, recargar empresas y contexto: el Partner pudo cambiar la paleta o la
+  // red mientras la app estaba en segundo plano. Solo si de verdad pasó por 'background': al
+  // arrancar ya carga `useEffect(load)` y el aviso de iOS (solo 'inactive') no cuenta.
+  useEffect(() => {
+    if (!userId) return;
+    let wentBackground = false;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background') wentBackground = true;
+      else if (state === 'active' && wentBackground) {
+        wentBackground = false;
+        reload();
+      }
+    });
+    return () => sub.remove();
+  }, [userId, reload]);
+
   return (
     <ActiveCompanyContext.Provider
       value={{ companies, active, context: safeContext, pendingPayment, error, setActiveCompanyId: setActiveId, reload }}>
-      {children}
+      <PaletteContext.Provider value={paleta}>{children}</PaletteContext.Provider>
     </ActiveCompanyContext.Provider>
   );
 }

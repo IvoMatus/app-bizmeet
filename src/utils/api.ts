@@ -332,7 +332,13 @@ export const IMPACT_VALUE_MAX = 20;
 export const IMPACT_CAPTION_MAX = 60;
 export type ImpactMetric = { label: string; value: string; caption: string | null };
 
-export type MyCompany = { company: CompanyView; rol: 'ADMINISTRADOR' | 'INVITADO' };
+export type MyCompany = {
+  company: CompanyView;
+  rol: 'ADMINISTRADOR' | 'INVITADO';
+  /** Paleta ya resuelta por la API (la del Partner o 'club'). `string` y opcional a propósito:
+   * la API vieja no la manda y un id desconocido cae a Club (ver ActiveCompanyProvider). */
+  paleta?: string;
+};
 
 export type CompanyDocument = { tipo: string };
 

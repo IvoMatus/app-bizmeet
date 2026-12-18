@@ -5,14 +5,14 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef } from 'react';
-import { KeyboardAvoidingView, useColorScheme, View } from 'react-native';
+import { KeyboardAvoidingView, useColorScheme } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { UnreadNotificationsProvider } from '@/components/notifications/unread-notifications';
+import { ThemedView } from '@/components/themed-view';
 import { AppAlertHost } from '@/components/ui/app-alert';
 import { ActiveCompanyProvider } from '@/hooks/use-active-company';
 import { useAuthToken } from '@/hooks/use-auth-token';
-import { useTheme } from '@/hooks/use-theme';
 import { hasUserProfile } from '@/utils/api';
 import { bootLog } from '@/utils/boot-log';
 
@@ -84,7 +84,6 @@ function AuthGuard() {
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
-  const theme = useTheme();
   // Mantiene el splash (preventAutoHideAsync arriba) hasta que Inter cargue — AnimatedSplashOverlay
   // recién monta y dispara hideAsync cuando este componente deja de devolver null.
   const [fontsLoaded, fontsError] = useFonts({
@@ -113,8 +112,9 @@ export default function RootLayout() {
           <UnreadNotificationsProvider>
             {/* Fondo del tema: en la transición nativa la pantalla saliente se desliza y deja ver
                 lo que hay detrás del Stack — sin esto asomaba el fondo claro de la ventana (franja
-                que destellaba en modo oscuro). */}
-            <View style={{ flex: 1, backgroundColor: theme.screenBackground }}>
+                que destellaba en modo oscuro). ThemedView y no useTheme() acá arriba: tiene que leer
+                la paleta dentro de ActiveCompanyProvider, si no asoma el fondo de Club. */}
+            <ThemedView type="screenBackground" style={{ flex: 1 }}>
               {/* Teclado para TODA la app: en Android edge-to-edge (Expo SDK 57) `adjustResize`
                   ya no achica la ventana, así que sin esto el teclado tapa cualquier input.
                   `padding` encoge el Stack hasta el borde del teclado y el ScrollView de cada
@@ -127,10 +127,11 @@ export default function RootLayout() {
                     (tab-stack.tsx, perfil/_layout.tsx). */}
                 <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }} />
               </KeyboardAvoidingView>
-            </View>
+            </ThemedView>
           </UnreadNotificationsProvider>
+          {/* Adentro del provider: los diálogos usan la paleta de la empresa activa. */}
+          <AppAlertHost />
         </ActiveCompanyProvider>
-        <AppAlertHost />
       </ThemeProvider>
     </ClerkProvider>
   );

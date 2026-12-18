@@ -3,12 +3,18 @@
  * https://docs.expo.dev/guides/color-schemes/
  */
 
-import { Colors } from '@/constants/theme';
+import { createContext, useContext } from 'react';
+
+import { Palettes, type PaletteId } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+
+/** Paleta de la empresa activa, la pone ActiveCompanyProvider. Sin empresa activa (Bienvenida,
+ * login, perfil básico) o sin provider → Club. */
+export const PaletteContext = createContext<PaletteId>('club');
 
 export function useTheme() {
   const scheme = useColorScheme();
   const theme = scheme === 'unspecified' ? 'light' : scheme;
 
-  return Colors[theme];
+  return Palettes[useContext(PaletteContext)][theme];
 }
