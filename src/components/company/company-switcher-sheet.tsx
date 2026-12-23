@@ -24,7 +24,10 @@ export function CompanySwitcherSheet({ visible, onClose }: CompanySwitcherSheetP
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={[styles.backdrop, { backgroundColor: theme.modalBackdrop }]} onPress={onClose}>
-        <Pressable onPress={() => {}}>
+        {/* maxHeight acá y no en la hoja: este Pressable cuelga del backdrop (pantalla completa); en la
+            hoja el 80% se calculaba sobre este Pressable de alto automático, o sea sobre la propia
+            hoja, y siempre recortaba un 20% del contenido (se veía empresa y media). */}
+        <Pressable onPress={() => {}} style={styles.sheetWrap}>
           <SafeAreaView edges={['bottom']} style={[styles.sheet, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.header}>
               <ThemedText type="smallBold" style={{ color: theme.textPrimary }}>
@@ -113,11 +116,14 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
   },
+  sheetWrap: {
+    maxHeight: '80%',
+  },
   sheet: {
+    flexShrink: 1,
     borderTopLeftRadius: Spacing.four,
     borderTopRightRadius: Spacing.four,
     borderWidth: 1,
-    maxHeight: '80%',
     paddingTop: Spacing.two,
   },
   header: {
