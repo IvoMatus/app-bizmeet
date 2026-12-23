@@ -7,7 +7,7 @@ import {
 import { semantics } from '@expo/ui/jetpack-compose/modifiers';
 import { accessibilityLabel } from '@expo/ui/swift-ui/modifiers';
 import { type Ref, type RefCallback } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, type TextInput as RNTextInput } from 'react-native';
 import {
   useController,
   type Control,
@@ -17,6 +17,7 @@ import {
 } from 'react-hook-form';
 
 import { ThemedText } from '@/components/themed-text';
+import { ThemedTextInput } from '@/components/ui/themed-text-input';
 import { interFontFamily, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -61,39 +62,64 @@ export function FormInput<
   const { field, fieldState } = useController({ control, name, rules });
   const { ref: fieldRef, value, onChange, onBlur } = field;
   const { modifiers: callerModifiers, ...restInputProps } = inputProps;
+  const boxStyle = {
+    backgroundColor: theme.card,
+    borderColor: theme.border,
+    borderWidth: 1,
+    borderRadius: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+  };
 
   return (
     <View style={styles.container}>
       {label && <ThemedText type="smallBold">{label}</ThemedText>}
 
-      <Host matchContents={{ vertical: true }}>
-        <TextInput
-          // ponytail: uncontrolled (defaultValue + onChangeText) — @expo/ui's TextInput only
-          // reflects external value changes via an ObservableState `value` prop. If this field
-          // needs to react to form.reset()/setValue() after mount, switch to useNativeState and
-          // sync it from field.value in a useEffect.
-          ref={mergeRefs(fieldRef, ref)}
+      {restInputProps.secureTextEntry ? (
+        // Contraseñas con el TextInput de RN: en Android el de @expo/ui (Compose) solo enmascara
+        // el texto (PasswordVisualTransformation) y no expone KeyboardType.Password, así que el
+        // teclado lo trataba como texto común y Gboard aprendía y sugería la contraseña. RN sí
+        // marca TYPE_TEXT_VARIATION_PASSWORD (y en iOS usa el campo seguro nativo).
+        <ThemedTextInput
+          ref={mergeRefs<RNTextInput | TextInputRef>(fieldRef, ref)}
           defaultValue={value ?? ''}
           onChangeText={onChange}
           onBlur={onBlur}
+          secureTextEntry
+          autoCorrect={false}
+          autoCapitalize="none"
+          placeholder={restInputProps.placeholder}
           placeholderTextColor={theme.textSecondary}
-          style={{
-            backgroundColor: theme.card,
-            borderColor: theme.border,
-            borderWidth: 1,
-            borderRadius: Spacing.two,
-            paddingHorizontal: Spacing.three,
-            paddingVertical: Spacing.two,
-          }}
-          // Sin dato de Figma para el peso de los inputs — Regular (400), el default razonable
-          // para texto editado. interFontFamily resuelve `fontFamily`, igual que ThemedText;
-          // acá es manual porque @expo/ui's TextInput es una vista nativa (SwiftUI/Compose) y
-          // no pasa por `StyleSheet.flatten` de RN.
-          textStyle={{ color: theme.text, fontSize: 15, fontFamily: interFontFamily('400') }}
-          modifiers={[...accessibilityModifiers(label), ...(callerModifiers ?? [])]}
-          {...restInputProps}
+          returnKeyType={restInputProps.returnKeyType}
+          onSubmitEditing={(event) => restInputProps.onSubmitEditing?.(event.nativeEvent.text)}
+          accessibilityLabel={label}
+          // includeFontPadding: sin él Android le suma padding de fuente y el campo queda ~4dp más
+          // alto que los de @expo/ui de al lado.
+          style={[boxStyle, { color: theme.text, fontSize: 15, fontWeight: '400', includeFontPadding: false }]}
         />
-      </Host>
+      ) : (
+        <Host matchContents={{ vertical: true }}>
+          <TextInput
+            // ponytail: uncontrolled (defaultValue + onChangeText) — @expo/ui's TextInput only
+            // reflects external value changes via an ObservableState `value` prop. If this field
+            // needs to react to form.reset()/setValue() after mount, switch to useNativeState and
+            // sync it from field.value in a useEffect.
+            ref={mergeRefs(fieldRef, ref)}
+            defaultValue={value ?? ''}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            placeholderTextColor={theme.textSecondary}
+            style={boxStyle}
+            // Sin dato de Figma para el peso de los inputs — Regular (400), el default razonable
+            // para texto editado. interFontFamily resuelve `fontFamily`, igual que ThemedText;
+            // acá es manual porque @expo/ui's TextInput es una vista nativa (SwiftUI/Compose) y
+            // no pasa por `StyleSheet.flatten` de RN.
+            textStyle={{ color: theme.text, fontSize: 15, fontFamily: interFontFamily('400') }}
+            modifiers={[...accessibilityModifiers(label), ...(callerModifiers ?? [])]}
+            {...restInputProps}
+          />
+        </Host>
+      )}
 
       {fieldState.error?.message && (
         <ThemedText type="small" themeColor="error">
