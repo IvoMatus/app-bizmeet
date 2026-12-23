@@ -23,9 +23,14 @@ type ProfileChromeProps = {
   onPressSubtitle?: () => void;
 };
 
-/** Header fijo compartido: marca BizAInet + PRO, subtítulo, notificaciones y avatar. */
+/** Header fijo compartido: marca BizAInet (+ PRO), subtítulo, notificaciones y avatar. */
 export function ProfileTopBar({ avatar, hasUnread, subtitle = 'Mi Perfil', onPressSubtitle }: ProfileChromeProps) {
   const theme = useTheme();
+  // PRO (criterio del usuario, 2026-12-23): empresa activa Partner, o Premium con el plan vigente
+  // (ACTIVA; PENDIENTE_PAGO = impago, BLOQUEADA = no vigente). Sin empresa, Club, Red Privada,
+  // Emprendimiento y Empresa no lo llevan.
+  const company = useActiveCompany().active?.company;
+  const isPro = company?.tipo === 'PARTNER' || (company?.plan === 'PREMIUM' && company.estado === 'ACTIVA');
   // Inset por hook y no con <SafeAreaView> nativo: cada pantalla raíz monta su propia instancia
   // de este header, y el nativo mide el inset recién después de montarse — el primer frame salía
   // con 0 y la barra saltaba hacia abajo (pestañeo en la primera visita a cada pestaña).
@@ -43,9 +48,11 @@ export function ProfileTopBar({ avatar, hasUnread, subtitle = 'Mi Perfil', onPre
               <ThemedText style={[styles.brandName, { color: theme.textPrimary }]}>
                 BizAInet
               </ThemedText>
-              <View style={[styles.proChip, { backgroundColor: theme.accentSoft }]}>
-                <ThemedText style={[styles.proLabel, { color: theme.accent }]}>PRO</ThemedText>
-              </View>
+              {isPro && (
+                <View style={[styles.proChip, { backgroundColor: theme.accentSoft }]}>
+                  <ThemedText style={[styles.proLabel, { color: theme.accent }]}>PRO</ThemedText>
+                </View>
+              )}
             </View>
             {onPressSubtitle ? (
               <Pressable
