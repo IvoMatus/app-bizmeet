@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import {
@@ -7,7 +6,6 @@ import {
   StyleSheet,
   Switch,
   View,
-  type ImageSourcePropType,
   type TextInputProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,12 +13,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { ProfileIcon, type ProfileIconName } from '@/components/profile/profile-icons';
 import { StatusPill, SectionCard } from '@/components/profile/profile-primitives';
+import { PersonAvatar } from '@/components/ui/avatar';
 import { ChipMultiSelect } from '@/components/ui/chip-multi-select';
 import { OptionsSheet, type FormSelectOption } from '@/components/ui/form-select';
 import { ThemedTextInput } from '@/components/ui/themed-text-input';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { withStableCacheKey } from '@/utils/image';
 
 /** Header fijo de formulario: volver, eyebrow, título, subtítulo, avatar y acción a la derecha (los
  * opcionales se omiten si no vienen). */
@@ -35,7 +33,8 @@ export function EditTopBar({
   title: string;
   eyebrow?: string;
   subtitle?: string;
-  avatar?: ImageSourcePropType;
+  /** Sin la prop no hay avatar; `null` = silueta genérica (perfil sin foto). */
+  avatar?: string | null;
   action?: ReactNode;
   onBack?: () => void;
 }) {
@@ -58,8 +57,8 @@ export function EditTopBar({
             </ThemedText>
           )}
         </View>
-        {avatar && (
-          <Image source={withStableCacheKey(avatar)} style={[styles.avatar, { borderColor: theme.accent }]} contentFit="cover" />
+        {avatar !== undefined && (
+          <PersonAvatar uri={avatar} size={36} ring={{ width: 2, color: theme.accent }} />
         )}
         {action}
       </View>
@@ -73,7 +72,8 @@ export function PhotoCard({
   onUpload,
   onRemove,
 }: {
-  avatar: ImageSourcePropType;
+  /** null = silueta genérica (perfil sin foto). */
+  avatar: string | null;
   onUpload?: () => void;
   onRemove?: () => void;
 }) {
@@ -84,11 +84,11 @@ export function PhotoCard({
     <SectionCard>
       <View style={styles.photoRow}>
         <View style={{ width: avatarSize, height: avatarSize }}>
-          <Image
-            source={withStableCacheKey(avatar)}
+          <PersonAvatar
+            uri={avatar}
+            size={avatarSize}
             accessibilityLabel="Fotografía de perfil"
-            style={[styles.photoAvatar, { borderColor: theme.accent }]}
-            contentFit="cover"
+            ring={{ width: 3, color: theme.accent }}
           />
           <Pressable
             accessibilityRole="button"
@@ -497,22 +497,10 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
   },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 2,
-  },
   photoRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-  },
-  photoAvatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    borderWidth: 3,
   },
   cameraButton: {
     position: 'absolute',

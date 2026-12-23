@@ -1,21 +1,21 @@
-import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { router, type Href } from 'expo-router';
-import { ImageSourcePropType, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useMemo } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
 import { ProfileIcon, type ProfileIconName } from '@/components/profile/profile-icons';
+import { PersonAvatar } from '@/components/ui/avatar';
 import { PAGOS_HABILITADOS } from '@/constants/features';
 import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useTheme } from '@/hooks/use-theme';
-import { withStableCacheKey } from '@/utils/image';
 
 type ProfileChromeProps = {
-  avatar: ImageSourcePropType;
+  /** URL de la foto, o null para la silueta genérica. */
+  avatar: string | null;
   hasUnread: boolean;
   /** Subtítulo bajo "BizAInet" (p. ej. "Mi Perfil", "Mis Empresas"). */
   subtitle?: string;
@@ -71,17 +71,14 @@ export function ProfileTopBar({ avatar, hasUnread, subtitle = 'Mi Perfil', onPre
             <ProfileIcon name="bell" color={theme.textMuted} width={18} height={18} />
             {hasUnread && <View style={[styles.dot, { backgroundColor: theme.accent }]} />}
           </Pressable>
-          <Image
-            source={withStableCacheKey(avatar)}
+          {/* PersonAvatar ya pinta el fondo surfaceInset (el frame antes de que expo-image cargue
+              muestra el círculo lleno) y usa cachePolicy memory-disk (la instancia nueva del header
+              de cada pestaña la toma ya decodificada). */}
+          <PersonAvatar
+            uri={avatar}
+            size={36}
             accessibilityLabel="Foto de perfil"
-            // Fondo: en la raíz de un Stack expo-image recién carga cuando la vista nativa tiene
-            // tamaño (un frame después de montar) — ese frame muestra el círculo lleno y no un
-            // hueco blanco.
-            style={[styles.topAvatar, { borderColor: theme.accent, backgroundColor: theme.surfaceInset }]}
-            contentFit="cover"
-            // En memoria (no solo disco, el default): la instancia nueva del header de cada
-            // pestaña la toma ya decodificada en vez de quedar vacía unos frames.
-            cachePolicy="memory-disk"
+            ring={{ width: 2, color: theme.accent }}
           />
         </View>
       </View>
@@ -223,12 +220,6 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-  },
-  topAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 2,
   },
   tabsWrap: {
     flexGrow: 0,

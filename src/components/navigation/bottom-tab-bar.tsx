@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import type { BottomTabBarProps as TabsBarProps } from 'expo-router/tabs';
 import { useEffect, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
@@ -6,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ProfileIcon, type ProfileIconName } from '@/components/profile/profile-icons';
 import { ThemedText } from '@/components/themed-text';
-import { EnterpriseLogo } from '@/components/ui/avatar';
+import { EnterpriseLogo, PersonAvatar } from '@/components/ui/avatar';
 import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { confirmExitIfNeeded } from '@/hooks/use-discard-guard';
@@ -89,11 +88,7 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
                   <View style={[styles.badge, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]} />
                 </View>
               ) : item.key === 'perfil' ? (
-                <Image
-                  source={avatar}
-                  style={[styles.avatar, { borderColor: theme.accent }]}
-                  contentFit="cover"
-                />
+                <PersonAvatar uri={avatar} size={36} ring={{ width: 2, color: theme.accent }} />
               ) : (
                 <View
                   style={[
@@ -143,12 +138,6 @@ const styles = StyleSheet.create({
     height: 14,
     borderRadius: 7,
     borderWidth: 1,
-  },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 2,
   },
   label: {
     fontSize: 12,

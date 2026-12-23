@@ -1,23 +1,23 @@
-import { Image } from 'expo-image';
-import { ImageSourcePropType, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 
 import { ThemedText } from '@/components/themed-text';
 import { ProfileIcon } from '@/components/profile/profile-icons';
 import { StatusPill } from '@/components/profile/profile-primitives';
 import { ProfileData } from '@/components/profile/profile-data';
+import { PersonAvatar } from '@/components/ui/avatar';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { withStableCacheKey } from '@/utils/image';
 
 /** Avatar circular con anillo de acento. `verified` agrega el badge verde; `onCameraPress` el botón de cámara. */
 export function ProfileAvatar({
-  source,
+  uri,
   size = 80,
   verified,
   onCameraPress,
 }: {
-  source: ImageSourcePropType;
+  /** null = sin foto: silueta genérica. */
+  uri: string | null;
   size?: number;
   verified?: boolean;
   onCameraPress?: () => void;
@@ -27,14 +27,11 @@ export function ProfileAvatar({
 
   return (
     <View style={{ width: size, height: size }}>
-      <Image
-        source={withStableCacheKey(source)}
+      <PersonAvatar
+        uri={uri}
+        size={size}
         accessibilityLabel="Foto de perfil"
-        style={[
-          styles.avatar,
-          { width: size, height: size, borderRadius: size / 2, borderColor: theme.accent },
-        ]}
-        contentFit="cover"
+        ring={{ width: 3, color: theme.accent }}
       />
       {verified && (
         <View
@@ -73,7 +70,7 @@ export function ProfileHeroCard({
 
   return (
     <View style={[styles.hero, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]}>
-      <ProfileAvatar source={profile.avatarUri} size={80} verified />
+      <ProfileAvatar uri={profile.avatarUrl} size={80} verified />
       <View style={styles.heroText}>
         <ThemedText style={[styles.name, { color: theme.textPrimary }]}>{profile.fullName}</ThemedText>
         {/* Cargo / posición ejecutiva: no existe en el modelo de User — se oculta en vez de
@@ -109,9 +106,6 @@ export function ProfileHeroCard({
 }
 
 const styles = StyleSheet.create({
-  avatar: {
-    borderWidth: 3,
-  },
   verifiedBadge: {
     position: 'absolute',
     right: 0,

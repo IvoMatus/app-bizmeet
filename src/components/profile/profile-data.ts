@@ -1,4 +1,3 @@
-import type { ImageSourcePropType } from 'react-native';
 
 import type { DocumentoIdentidad, UserProfileView } from '@/utils/api';
 
@@ -47,7 +46,8 @@ export type ProfileData = {
   email: string;
   /** Identificación oficial (tarjeta KYC); no viene si todavía no la subió. */
   documentoIdentidad?: DocumentoIdentidad;
-  avatarUri: ImageSourcePropType;
+  /** null = sin foto: `PersonAvatar` muestra la silueta genérica (igual que header y tab Perfil). */
+  avatarUrl: string | null;
 };
 
 /**
@@ -57,7 +57,7 @@ export type ProfileData = {
  * `role`). Contraseña/robustez/2FA se sacaron del todo del Perfil — son de Clerk, no de
  * api-bizmeet (misma decisión que en editar.tsx, ya confirmada).
  */
-export function buildProfileData(api: UserProfileView, clerk: { email?: string; imageUrl: string }): ProfileData {
+export function buildProfileData(api: UserProfileView, clerk: { email?: string }): ProfileData {
   const idiomas = api.idiomas ?? [];
   const countryLabel = COUNTRY_LABELS[api.pais] ?? api.pais;
   const stateLabel = STATE_LABELS[api.estado] ?? api.estado;
@@ -79,7 +79,7 @@ export function buildProfileData(api: UserProfileView, clerk: { email?: string; 
     curp: api.curp || NO_DATA,
     email: clerk.email ?? NO_DATA,
     documentoIdentidad: api.documentoIdentidad,
-    avatarUri: { uri: api.fotoPerfilUrl ?? clerk.imageUrl },
+    avatarUrl: api.fotoPerfilUrl ?? null,
   };
 }
 
@@ -118,8 +118,3 @@ export function buildEditProfileForm(api: UserProfileView, email: string): EditP
     email,
   };
 }
-
-/** Avatar de respaldo mientras llega (o si falla) la foto real. Ver use-profile-avatar.tsx. */
-export const MOCK_PROFILE = {
-  avatarUri: require('../../../assets/figma/perfil/shared/avatar-alejandro.jpg') as ImageSourcePropType,
-};

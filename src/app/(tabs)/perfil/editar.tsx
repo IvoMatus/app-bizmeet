@@ -3,7 +3,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import type { ImageSourcePropType } from 'react-native';
 
 import {
   CurpField,
@@ -20,13 +19,13 @@ import {
 import { useAuthToken } from '@/hooks/use-auth-token';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
 
-import { buildEditProfileForm, MOCK_PROFILE, type EditProfileForm } from '@/components/profile/profile-data';
+import { buildEditProfileForm, type EditProfileForm } from '@/components/profile/profile-data';
 import { StatusPill } from '@/components/profile/profile-primitives';
 import { showAlert } from '@/components/ui/app-alert';
 import { COUNTRIES, LANGUAGES, REGIONS, regionOptions, subregionOptions } from '@/constants/catalogs';
 import { Spacing } from '@/constants/theme';
 import { ThemedText } from '@/components/themed-text';
-import { useSetProfileAvatarUrl } from '@/hooks/use-profile-avatar';
+import { useProfileAvatar, useSetProfileAvatarUrl } from '@/hooks/use-profile-avatar';
 import { useTheme } from '@/hooks/use-theme';
 import { fetchUserProfile, updateUserProfile, uploadProfilePhoto, type UpdateUserProfileInput, type UserProfileView } from '@/utils/api';
 
@@ -61,7 +60,9 @@ export default function EditarPerfilScreen() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const [avatar, setAvatar] = useState<ImageSourcePropType>(MOCK_PROFILE.avatarUri);
+  // Arranca con la foto que ya tiene el header (o null → silueta) mientras llega el perfil.
+  const headerAvatar = useProfileAvatar();
+  const [avatar, setAvatar] = useState<string | null>(headerAvatar);
   const setProfileAvatarUrl = useSetProfileAvatarUrl();
   const [uploading, setUploading] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -89,7 +90,7 @@ export default function EditarPerfilScreen() {
       .then((profile) => {
         setOriginal(profile);
         setForm(buildEditProfileForm(profile, email));
-        if (profile.fotoPerfilUrl) setAvatar({ uri: profile.fotoPerfilUrl });
+        setAvatar(profile.fotoPerfilUrl ?? null);
       })
       .catch((e: Error) => setLoadError(e.message))
       .finally(() => setLoading(false));
@@ -124,13 +125,13 @@ export default function EditarPerfilScreen() {
       const asset = result.assets[0];
       // Preview inmediato con el archivo local: la URL remota tarda en bajar de la red
       // y hasta que no termina de cargar, el <Image> se ve igual que antes (parece que "no cambió nada").
-      setAvatar({ uri: asset.uri });
+      setAvatar(asset.uri);
       setUploading(true);
       const token = await getToken();
       if (!token) throw new Error('No se pudo obtener la sesión.');
       const uploaded = await uploadProfilePhoto(user.id, asset.uri, token, asset.mimeType);
       if (uploaded.fotoPerfilUrl) {
-        setAvatar({ uri: uploaded.fotoPerfilUrl });
+        setAvatar(uploaded.fotoPerfilUrl);
         setProfileAvatarUrl(uploaded.fotoPerfilUrl); // barra inferior y topbars
       }
     } catch (e) {

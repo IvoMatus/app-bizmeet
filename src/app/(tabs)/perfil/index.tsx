@@ -30,7 +30,6 @@ export default function PerfilScreen() {
 
   const userId = user?.id;
   const email = user?.primaryEmailAddress?.emailAddress;
-  const imageUrl = user?.imageUrl;
 
   // La foto de perfil viaja como URL firmada (vence a los 15 min), así que no basta con
   // pedirla una vez: las pestañas de Expo Router quedan montadas al cambiar de tab, por eso
@@ -46,9 +45,9 @@ export default function PerfilScreen() {
           if (!token) throw new Error('No se pudo obtener la sesión.');
           return fetchUserProfile(userId, token);
         })
-        .then((api) => setProfile(buildProfileData(api, { email, imageUrl: imageUrl ?? '' })))
+        .then((api) => setProfile(buildProfileData(api, { email })))
         .catch((e: Error) => setError(e.message));
-    }, [userId, email, imageUrl, getToken]),
+    }, [userId, email, getToken]),
   );
 
   // Subir/reemplazar la identificación oficial (queda en revisión). Mismo flujo de permisos que la

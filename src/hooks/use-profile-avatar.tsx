@@ -1,15 +1,14 @@
 import { useUser } from '@clerk/expo';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import type { ImageSourcePropType } from 'react-native';
 
 import { useAuthToken } from '@/hooks/use-auth-token';
-
-import { MOCK_PROFILE } from '@/components/profile/profile-data';
 import { fetchUserProfile } from '@/utils/api';
 
-type ProfileAvatar = { avatar: ImageSourcePropType; setAvatarUrl: (url: string) => void };
+/** `avatar`: URL de la foto de perfil, o null si no hay (o todavía no llegó): ahí `PersonAvatar`
+ * muestra la silueta genérica. */
+type ProfileAvatar = { avatar: string | null; setAvatarUrl: (url: string) => void };
 
-const ProfileAvatarContext = createContext<ProfileAvatar>({ avatar: MOCK_PROFILE.avatarUri, setAvatarUrl: () => {} });
+const ProfileAvatarContext = createContext<ProfileAvatar>({ avatar: null, setAvatarUrl: () => {} });
 
 /**
  * Pide la foto de perfil real una vez por montaje (Clerk + api-bizmeet) y la comparte con la
@@ -17,14 +16,14 @@ const ProfileAvatarContext = createContext<ProfileAvatar>({ avatar: MOCK_PROFILE
  *
  * Va dentro de (tabs) (app-tabs.tsx), no en la raíz: en la raíz montaba antes del login y, en un
  * registro, pedía GET /users apenas Clerk creaba la sesión — antes de que el registro hiciera
- * POST /users y subiera la foto —, así que se quedaba con el avatar mock hasta reiniciar la app.
+ * POST /users y subiera la foto —, así que se quedaba sin foto (silueta) hasta reiniciar la app.
  * Dentro de (tabs) monta al entrar a la app (con el perfil ya completo) y vuelve a montar en
  * cada login.
  */
 export function ProfileAvatarProvider({ children }: { children: ReactNode }) {
   const getToken = useAuthToken();
   const { user } = useUser();
-  const [avatar, setAvatar] = useState<ImageSourcePropType>(MOCK_PROFILE.avatarUri);
+  const [avatar, setAvatar] = useState<string | null>(null);
 
   // ponytail: deps en `user?.id`, no en `user` — Clerk puede emitir un objeto `user` nuevo con
   // los mismos datos (misma identidad), y depender de la referencia completa reabre el fetch en
@@ -35,15 +34,15 @@ export function ProfileAvatarProvider({ children }: { children: ReactNode }) {
     getToken()
       .then((token) => (token ? fetchUserProfile(userId, token) : null))
       .then((profile) => {
-        if (profile?.fotoPerfilUrl) setAvatar({ uri: profile.fotoPerfilUrl });
+        setAvatar(profile?.fotoPerfilUrl ?? null);
       })
       .catch(() => {
-        // ponytail: si falla, se queda con el avatar mock; no bloquea la navegación.
+        // ponytail: si falla, queda la silueta genérica; no bloquea la navegación.
       });
   }, [user?.id, getToken]);
 
   return (
-    <ProfileAvatarContext.Provider value={{ avatar, setAvatarUrl: (url) => setAvatar({ uri: url }) }}>
+    <ProfileAvatarContext.Provider value={{ avatar, setAvatarUrl: setAvatar }}>
       {children}
     </ProfileAvatarContext.Provider>
   );
