@@ -311,6 +311,7 @@ export default function PublicacionDetalleScreen() {
               }}
               count={post.comentariosCount}
               companyId={companyId}
+              canComment={canComment}
             />
           </View>
         </ScrollView>

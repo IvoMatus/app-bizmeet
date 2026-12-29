@@ -85,6 +85,7 @@ function CommentRow({ comment, onRemove }: { comment: ComentarioView; onRemove?:
   const { empresa } = autor;
   const nombre = autor.nombre ?? 'Miembro del equipo';
   const cargo = cargoTexto(autor.cargo);
+  const cargoLabel = cargo && <ThemedText style={[styles.meta, { color: theme.textMuted }]}>{cargo}</ThemedText>;
 
   function confirmRemove() {
     showAlert('Eliminar comentario', 'Se eliminará de forma definitiva.', [
@@ -106,30 +107,34 @@ function CommentRow({ comment, onRemove }: { comment: ComentarioView; onRemove?:
   }
 
   return (
-    <View style={[styles.row, { borderTopColor: theme.surfaceBorder, opacity: removing ? 0.5 : 1 }]}>
+    <View style={[styles.row, { opacity: removing ? 0.5 : 1 }]}>
       <PersonAvatar uri={autor.fotoUrl} size={36} />
       <View style={styles.body}>
         <View style={styles.rowHeader}>
           <View style={styles.author}>
-            <ThemedText type="smallBold" style={{ color: theme.textPrimary }}>
-              {nombre}
-            </ThemedText>
+            <View style={styles.pair}>
+              <ThemedText type="smallBold" style={{ color: theme.textPrimary }}>
+                {nombre}
+              </ThemedText>
+              <ThemedText style={[styles.meta, { color: theme.textMuted }]}>{timeAgo(comment.createdAt)}</ThemedText>
+            </View>
             {empresa ? (
               <Pressable
                 accessibilityRole="link"
-                accessibilityLabel={`${cargo ? `${cargo}, ` : ''}${empresa.name}. Ver empresa`}
+                accessibilityLabel={`${empresa.name}${cargo ? `, ${cargo}` : ''}. Ver empresa`}
                 // Línea de 16 + 14 por lado = 44 de área táctil.
                 hitSlop={{ top: META_HIT_SLOP, bottom: META_HIT_SLOP }}
-                onPress={() => router.push(`/empresa/${empresa.id}`)}>
-                <ThemedText style={[styles.meta, { color: theme.textMuted }]}>
-                  {cargo ? `${cargo} • ` : ''}
-                  <ThemedText style={[styles.meta, styles.company, { color: theme.accentText }]}>{empresa.name}</ThemedText>
-                </ThemedText>
+                onPress={() => router.push(`/empresa/${empresa.id}`)}
+                style={styles.pair}>
+                <ThemedText style={[styles.meta, styles.company, { color: theme.accentText }]}>{empresa.name}</ThemedText>
+                {cargoLabel}
               </Pressable>
             ) : (
-              <ThemedText style={[styles.meta, { color: theme.textMuted }]}>{cargo ? `${cargo} • ` : ''}Empresa no disponible</ThemedText>
+              <View style={styles.pair}>
+                <ThemedText style={[styles.meta, { color: theme.textMuted }]}>Empresa no disponible</ThemedText>
+                {cargoLabel}
+              </View>
             )}
-            <ThemedText style={[styles.meta, { color: theme.textMuted }]}>{timeAgo(comment.createdAt)}</ThemedText>
           </View>
           {onRemove && (
             <Pressable
@@ -155,13 +160,16 @@ type PostCommentsProps = Pick<ReturnType<typeof usePostComments>, 'comments' | '
   /** `comentariosCount` de la publicación. */
   count: number | undefined;
   companyId: string | undefined;
+  /** false = solo lectura (el Club, o un plan sin comentarios): la lista vacía no invita a comentar. */
+  canComment: boolean;
 };
 
-/** Sección "Comentarios (N)" del detalle. Figma solo tiene "Comentarios destacados" (2043:2309 /
- * 2043:777): avatar, nombre, "Cargo • Empresa" y texto; el resto sale de las demás cards del detalle.
+/** Sección "Comentarios (N)" del detalle. Parte de "Comentarios destacados" de Figma (2043:2309 /
+ * 2043:777), pero empresa y cargo van separados por espacio y no como "Cargo • Empresa"; el resto
+ * sale de las demás cards del detalle.
  * ponytail: sin virtualizar (vive en el ScrollView del detalle, de a 20) — pasar a FlatList si una
  * publicación llega a cientos de comentarios. */
-export function PostComments({ comments, hasMore, failed, loadMore, remove, count, companyId }: PostCommentsProps) {
+export function PostComments({ comments, hasMore, failed, loadMore, remove, count, companyId, canComment }: PostCommentsProps) {
   const theme = useTheme();
   const { userId } = useAuth();
   const [loadingMore, setLoadingMore] = useState(false);
@@ -176,7 +184,7 @@ export function PostComments({ comments, hasMore, failed, loadMore, remove, coun
   return (
     <View style={[styles.card, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
       <ThemedText type="smallBold" accessibilityRole="header" style={{ color: theme.textPrimary }}>
-        Comentarios{total === undefined ? '' : ` (${total})`}
+        Comentarios{total ? ` (${total})` : ''}
       </ThemedText>
 
       {comments?.map((comment) => (
@@ -205,7 +213,7 @@ export function PostComments({ comments, hasMore, failed, loadMore, remove, coun
         </Pressable>
       ) : comments.length === 0 ? (
         <ThemedText type="small" style={{ color: theme.textMuted }}>
-          Sé el primero en comentar.
+          {canComment ? 'Sé el primero en comentar.' : 'Todavía no hay comentarios.'}
         </ThemedText>
       ) : null}
     </View>
@@ -224,8 +232,6 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     gap: Spacing.two,
-    borderTopWidth: 1,
-    paddingTop: Spacing.three,
   },
   body: {
     flex: 1,
@@ -238,6 +244,13 @@ const styles = StyleSheet.create({
   author: {
     flex: 1,
   },
+  // Nombre + tiempo y empresa + cargo, separados por espacio. Si no entran, el segundo baja de línea.
+  pair: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    columnGap: Spacing.two,
+  },
   meta: {
     fontSize: 12,
     lineHeight: 16,
@@ -246,12 +259,13 @@ const styles = StyleSheet.create({
   company: {
     fontWeight: '600',
   },
-  // 44 de área táctil sin correr el ícono del borde ni estirar la cabecera.
+  // 44 de área táctil; los márgenes dejan el ícono (18) centrado con el nombre (línea de 20) y
+  // contra el borde derecho del texto.
   remove: {
     width: 44,
     height: 44,
-    marginTop: -Spacing.two,
-    marginRight: -Spacing.two,
+    marginTop: -(44 - 20) / 2,
+    marginRight: -(44 - 18) / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
