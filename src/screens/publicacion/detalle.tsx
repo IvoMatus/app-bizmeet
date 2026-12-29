@@ -17,6 +17,7 @@ import { rubroNombre, useRubrosCatalog } from '@/components/post/use-rubros-cata
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { EnterpriseLogo } from '@/components/ui/avatar';
+import { ImageModal } from '@/components/ui/media-modal';
 import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useTheme } from '@/hooks/use-theme';
@@ -33,6 +34,7 @@ export default function PublicacionDetalleScreen() {
   const [author, setAuthor] = useState<CompanyDetail | null>(null);
   const { rubros: catalog } = useRubrosCatalog();
   const [error, setError] = useState<string | null>(null);
+  const [openImageKey, setOpenImageKey] = useState<string | null>(null);
   // Solo vale la última carga: al cambiar de empresa activa (abrir desde una notificación), el 404
   // de la anterior puede llegar después de la respuesta buena.
   const lastLoad = useRef(0);
@@ -162,6 +164,7 @@ export default function PublicacionDetalleScreen() {
   }
 
   const post = detail.post;
+  const openImage = post.adjuntos.find((a) => a.key === openImageKey);
   const canComment = context?.derechos.comment?.permitida !== false;
   const isClub = active?.company.tipo === 'CLUB';
 
@@ -202,7 +205,8 @@ export default function PublicacionDetalleScreen() {
             pinComments.current = false;
           }}>
           {/* RN-PUB-06: el perfil básico no ve adjuntos de requerimientos — viene vacío, no es error. */}
-          <PostAttachmentGallery adjuntos={post.adjuntos} />
+          <PostAttachmentGallery adjuntos={post.adjuntos} onPressImage={setOpenImageKey} />
+          {openImage?.url && <ImageModal url={openImage.url} onClose={() => setOpenImageKey(null)} />}
 
           <Pressable
             accessibilityRole="button"

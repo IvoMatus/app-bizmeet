@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
-import { FlatList, StyleSheet, View, type LayoutChangeEvent, type NativeSyntheticEvent, type NativeScrollEvent } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View, type LayoutChangeEvent, type NativeSyntheticEvent, type NativeScrollEvent } from 'react-native';
 
 import { PostVideo } from '@/components/post/post-video';
 import { ThemedText } from '@/components/themed-text';
@@ -13,11 +13,13 @@ import type { AdjuntoView } from '@/utils/api';
 /** Medido sobre el screenshot del usuario (MCP de Figma limitado por plan Starter): ~226x170 ≈ 4:3. */
 const ASPECT_RATIO = 4 / 3;
 
-function AttachmentSlide({ adjunto, index, total, width, height }: { adjunto: AdjuntoView; index: number; total: number; width: number; height: number }) {
+type AttachmentSlideProps = { adjunto: AdjuntoView; index: number; total: number; width: number; height: number; onPressImage?: (key: string) => void };
+
+function AttachmentSlide({ adjunto, index, total, width, height, onPressImage }: AttachmentSlideProps) {
   const theme = useTheme();
 
   if (adjunto.tipo === 'IMAGEN' && adjunto.url) {
-    return (
+    const image = (
       <Image
         source={withStableCacheKey({ uri: adjunto.url })}
         accessibilityLabel={`Imagen ${index + 1} de ${total} adjunta a la publicación`}
@@ -25,6 +27,12 @@ function AttachmentSlide({ adjunto, index, total, width, height }: { adjunto: Ad
         contentFit="cover"
         onError={(event) => console.warn('[post][diag] <Image> no pudo cargar', adjunto.url, event.error)}
       />
+    );
+    if (!onPressImage) return image;
+    return (
+      <Pressable accessibilityRole="button" accessibilityLabel={`Ver imagen ${index + 1} de ${total} completa`} onPress={() => onPressImage(adjunto.key)}>
+        {image}
+      </Pressable>
     );
   }
 
@@ -43,8 +51,9 @@ function AttachmentSlide({ adjunto, index, total, width, height }: { adjunto: Ad
  * screenshot del usuario — MCP de Figma limitado por plan Starter. FlatList horizontal con
  * paging nativo, sin dependencia nueva. El chip "Certificación…" del screenshot no se implementa:
  * la API no tiene ese dato. RN-PUB-06: sin adjuntos no renderiza nada (SIN_DETALLE viene vacío).
+ * También dibuja las fotos de un mensaje, que pasa `onPressImage` para abrirlas completas.
  */
-export function PostAttachmentGallery({ adjuntos }: { adjuntos: AdjuntoView[] }) {
+export function PostAttachmentGallery({ adjuntos, onPressImage }: { adjuntos: AdjuntoView[]; onPressImage?: (key: string) => void }) {
   const theme = useTheme();
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
@@ -75,7 +84,7 @@ export function PostAttachmentGallery({ adjuntos }: { adjuntos: AdjuntoView[] })
           style={{ height }}
           keyExtractor={(adjunto, i) => `${adjunto.key}-${i}`}
           onMomentumScrollEnd={onMomentumScrollEnd}
-          renderItem={({ item, index: i }) => <AttachmentSlide adjunto={item} index={i} total={adjuntos.length} width={width} height={height} />}
+          renderItem={({ item, index: i }) => <AttachmentSlide adjunto={item} index={i} total={adjuntos.length} width={width} height={height} onPressImage={onPressImage} />}
         />
       )}
       {adjuntos.length > 1 && width > 0 && (

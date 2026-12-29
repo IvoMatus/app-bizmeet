@@ -1,10 +1,10 @@
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { MediaModal } from '@/components/ui/media-modal';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -41,24 +41,12 @@ export function PostVideo({ url, style }: { url: string | undefined; style?: Sty
 }
 
 function VideoPlayerModal({ url, onClose }: { url: string; onClose: () => void }) {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const player = useVideoPlayer(url, (p) => p.play());
 
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <View style={[styles.backdrop, { backgroundColor: theme.mediaScrim }]}>
-        <VideoView player={player} style={styles.video} nativeControls contentFit="contain" />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Cerrar video"
-          onPress={onClose}
-          hitSlop={Spacing.two}
-          style={[styles.close, { top: insets.top + Spacing.two, backgroundColor: theme.mediaScrim }]}>
-          <SymbolView tintColor={theme.onMedia} name={{ ios: 'xmark', android: 'close', web: 'close' }} size={20} />
-        </Pressable>
-      </View>
-    </Modal>
+    <MediaModal closeLabel="Cerrar video" onClose={onClose}>
+      <VideoView player={player} style={styles.video} nativeControls contentFit="contain" />
+    </MediaModal>
   );
 }
 
@@ -75,22 +63,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backdrop: {
-    flex: 1,
-    justifyContent: 'center',
-  },
   video: {
     width: '100%',
     height: '100%',
-  },
-  // 40 visibles + hitSlop de 8 por lado = 56 de área táctil.
-  close: {
-    position: 'absolute',
-    right: Spacing.three,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

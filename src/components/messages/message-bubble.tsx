@@ -1,10 +1,12 @@
 import { SymbolView } from 'expo-symbols';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { FileAttachmentCard, fileMeta } from '@/components/messages/file-attachment-card';
 import { PostAttachmentGallery } from '@/components/post/post-attachment-gallery';
 import { ThemedText } from '@/components/themed-text';
 import { PersonAvatar } from '@/components/ui/avatar';
+import { ImageModal } from '@/components/ui/media-modal';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { AdjuntoMensaje, MensajeView } from '@/utils/api';
@@ -48,18 +50,21 @@ type MessageBubbleProps = {
 };
 
 /** Burbuja de mensaje (Figma 2046:1408 / 2046:1552): recibido a la izquierda con avatar, enviado a
- * la derecha en `accentSolid` con hora y check de leído. Imágenes en galería, documentos en
- * FileAttachmentCard. */
+ * la derecha en `accentSolid` con hora y check de leído. Imágenes en galería (recortadas; al
+ * tocarlas se abren completas), documentos en FileAttachmentCard. */
 export function MessageBubble({ message, mine, read, fotoUrl, autorNombre, onDownload }: MessageBubbleProps) {
   const theme = useTheme();
   const images = message.adjuntos.filter((a) => a.tipo === 'IMAGEN').map((a) => ({ tipo: 'IMAGEN' as const, key: a.key, url: a.url }));
   const docs = message.adjuntos.filter((a) => a.tipo === 'DOCUMENTO');
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const openImage = images.find((image) => image.key === openKey);
   const time = timeFormatter.format(new Date(message.createdAt));
   const fg = mine ? theme.onButtonDark : theme.textPrimary;
 
   return (
     // Un solo elemento para el lector de pantalla (autor, texto, adjuntos, hora y leído juntos).
-    // "Descargar" va como acción de accesibilidad: un padre `accessible` oculta el botón en iOS.
+    // Ver la foto y "Descargar" van como acciones de accesibilidad: un padre `accessible` oculta los
+    // botones en iOS.
     <View
       accessible
       accessibilityLabel={[
@@ -72,10 +77,14 @@ export function MessageBubble({ message, mine, read, fotoUrl, autorNombre, onDow
       ]
         .filter(Boolean)
         .join(', ')}
-      accessibilityActions={docs.map((d) => ({ name: d.key, label: `Descargar ${d.nombre ?? 'documento'}` }))}
+      accessibilityActions={[
+        ...images.map((image, i) => ({ name: image.key, label: images.length > 1 ? `Ver imagen ${i + 1} completa` : 'Ver imagen completa' })),
+        ...docs.map((d) => ({ name: d.key, label: `Descargar ${d.nombre ?? 'documento'}` })),
+      ]}
       onAccessibilityAction={({ nativeEvent }) => {
         const doc = docs.find((d) => d.key === nativeEvent.actionName);
         if (doc) onDownload(doc);
+        else setOpenKey(nativeEvent.actionName);
       }}
       style={[styles.row, mine && styles.rowMine]}>
       {!mine && <PersonAvatar uri={fotoUrl} size={28} />}
@@ -87,7 +96,7 @@ export function MessageBubble({ message, mine, read, fotoUrl, autorNombre, onDow
             : [styles.bubbleTheirs, { backgroundColor: theme.feedCard, borderColor: theme.surfaceBorder, shadowColor: theme.cardShadow }],
           message.adjuntos.length > 0 && { width: mine ? 287 : 265 },
         ]}>
-        {images.length > 0 && <PostAttachmentGallery adjuntos={images} />}
+        {images.length > 0 && <PostAttachmentGallery adjuntos={images} onPressImage={setOpenKey} />}
         {docs.map((doc) => (
           <FileAttachmentCard key={doc.key} file={doc} onDownload={() => onDownload(doc)} />
         ))}
@@ -107,6 +116,7 @@ export function MessageBubble({ message, mine, read, fotoUrl, autorNombre, onDow
           )}
         </View>
       </View>
+      {openImage?.url && <ImageModal url={openImage.url} onClose={() => setOpenKey(null)} />}
     </View>
   );
 }
