@@ -335,6 +335,8 @@ export type ImpactMetric = { label: string; value: string; caption: string | nul
 export type MyCompany = {
   company: CompanyView;
   rol: 'ADMINISTRADOR' | 'INVITADO';
+  /** Cargo del usuario en esta empresa; null si no tiene. Opcional: la API vieja no lo manda. */
+  cargo?: Cargo | null;
   /** Paleta ya resuelta por la API (la del Partner o 'club'). `string` y opcional a propósito:
    * la API vieja no la manda y un id desconocido cae a Club (ver ActiveCompanyProvider). */
   paleta?: string;

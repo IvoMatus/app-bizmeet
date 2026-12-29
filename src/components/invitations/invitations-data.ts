@@ -35,6 +35,8 @@ export type LinkedCompany = {
   companyName: string;
   kind: 'titular' | 'invitado';
   role: RolEmpresa;
+  /** Cargo del usuario en esta empresa; null si no tiene. */
+  cargo: Cargo | null;
   planLabel: string;
 };
 
@@ -44,6 +46,7 @@ export function toLinkedCompany(v: MyCompany): LinkedCompany {
     companyName: v.company.name,
     kind: v.rol === 'ADMINISTRADOR' ? 'titular' : 'invitado',
     role: v.rol,
+    cargo: v.cargo ?? null,
     // `company.plan` es el código del plan en texto plano (confirmado con backend-dev).
     planLabel: v.company.plan as unknown as string,
   };

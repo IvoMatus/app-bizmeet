@@ -7,9 +7,21 @@ import { ThemedText } from '@/components/themed-text';
 import { venceLabel, type LinkedCompany, type PendingInvitation } from '@/components/invitations/invitations-data';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { cargoTexto } from '@/utils/api';
+import { cargoTexto, type Cargo } from '@/utils/api';
 
 const ROLE_LABEL = { ADMINISTRADOR: 'Administrador', INVITADO: 'Invitado' } as const;
+
+function CargoRow({ cargo }: { cargo: Cargo }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.roleRow}>
+      <ProfileIcon name="person" color={theme.accent} width={14} height={14} />
+      <ThemedText type="smallBold" themeColor="textPrimary" style={styles.flex1}>
+        Cargo asignado: {cargoTexto(cargo)}
+      </ThemedText>
+    </View>
+  );
+}
 
 /**
  * Card de una invitación pendiente: empresa, rol propuesto y vencimiento si tiene (`GET /invitations/mine`).
@@ -53,14 +65,7 @@ export function PendingInvitationCard({
         </ThemedText>
       </View>
 
-      {invitation.cargo && (
-        <View style={styles.roleRow}>
-          <ProfileIcon name="person" color={theme.accent} width={14} height={14} />
-          <ThemedText type="smallBold" themeColor="textPrimary" style={styles.flex1}>
-            Cargo asignado: {cargoTexto(invitation.cargo)}
-          </ThemedText>
-        </View>
-      )}
+      {invitation.cargo && <CargoRow cargo={invitation.cargo} />}
 
       <Pressable
         accessibilityRole="button"
@@ -114,6 +119,8 @@ export function LinkedCompanyCard({ company, onRevoke }: { company: LinkedCompan
           {ROLE_LABEL[company.role]}
         </ThemedText>
       </View>
+
+      {!isTitular && company.cargo && <CargoRow cargo={company.cargo} />}
 
       {isTitular ? (
         <Pressable

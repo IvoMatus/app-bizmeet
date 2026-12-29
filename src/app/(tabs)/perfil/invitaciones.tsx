@@ -12,6 +12,7 @@ import {
   type LinkedCompany,
   type PendingInvitation,
 } from '@/components/invitations/invitations-data';
+import { useActiveCompany } from '@/hooks/use-active-company';
 import { useAuthToken } from '@/hooks/use-auth-token';
 
 import { ProfileTabs } from '@/components/profile/profile-chrome';
@@ -28,6 +29,7 @@ type State = { invitations: PendingInvitation[]; companies: LinkedCompany[] };
 export default function InvitacionesScreen() {
   const theme = useTheme();
   const getToken = useAuthToken();
+  const { reload: reloadCompanies } = useActiveCompany();
   const [state, setState] = useState<State | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,6 +57,8 @@ export default function InvitacionesScreen() {
       .then(() => {
         showAlert('Invitación aceptada', `Ahora eres parte de ${invitation.companyName}.`);
         load();
+        // El selector del header y la pestaña Empresa usan la lista del provider, no la de esta pantalla.
+        reloadCompanies();
       })
       .catch((e: Error) => showAlert('No se pudo aceptar la invitación', e.message));
 
