@@ -6,12 +6,15 @@ import { timeAgo } from '@/components/post/post-data';
 import { ProfileIcon, type ProfileIconName } from '@/components/profile/profile-icons';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { useActiveCompany } from '@/hooks/use-active-company';
 import { useTheme } from '@/hooks/use-theme';
 
 const TYPE_ICON: Record<NotificationType, ProfileIconName> = {
   invitation: 'network',
   payment: 'card',
   team: 'rosette',
+  verification: 'shield',
+  comment: 'chat',
 };
 
 const STATUS_LABEL: Record<NotificationStatus, string> = {
@@ -43,6 +46,16 @@ function StatusBadge({ status }: { status: NotificationStatus }) {
  * estado opcional, timestamp relativo y acción que navega a la pantalla relacionada. */
 export function NotificationCard({ notification }: { notification: AppNotification }) {
   const theme = useTheme();
+  const { companies, setActiveCompanyId } = useActiveCompany();
+  const { actionLabel, actionRoute, actionCompanyId } = notification;
+
+  function openAction() {
+    // Una publicación de Red Privada da 404 con otra empresa activa. Si ya no soy miembro no se cambia:
+    // dejaría la app sin empresa activa.
+    if (companies?.some((m) => m.company.id === actionCompanyId)) setActiveCompanyId(actionCompanyId!);
+    // withAnchor: si la ruta es de otra pestaña, su raíz queda debajo para poder volver.
+    router.push(actionRoute as Parameters<typeof router.push>[0], { withAnchor: true });
+  }
 
   return (
     <View
@@ -51,7 +64,7 @@ export function NotificationCard({ notification }: { notification: AppNotificati
       accessibilityLabel={`${notification.read ? '' : 'No leída. '}${notification.title}. ${notification.body}. ${timeAgo(notification.createdAt)}`}>
       <View style={styles.headerRow}>
         <View style={[styles.avatar, { backgroundColor: theme.accentSoft }]}>
-          <ProfileIcon name={TYPE_ICON[notification.type]} color={theme.accent} width={16} height={16} />
+          <ProfileIcon name={TYPE_ICON[notification.type] ?? 'bell'} color={theme.accent} width={16} height={16} />
         </View>
         <View style={styles.flex1}>
           <View style={styles.titleRow}>
@@ -73,14 +86,14 @@ export function NotificationCard({ notification }: { notification: AppNotificati
         {notification.body}
       </ThemedText>
 
-      {notification.actionLabel && notification.actionRoute && (
+      {actionLabel && actionRoute && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={notification.actionLabel}
-          onPress={() => router.push(notification.actionRoute as Parameters<typeof router.push>[0])}
+          accessibilityLabel={actionLabel}
+          onPress={openAction}
           style={({ pressed }) => [styles.outlineButton, { borderColor: theme.accent, opacity: pressed ? 0.7 : 1 }]}>
           <ThemedText type="smallBold" themeColor="accent">
-            {notification.actionLabel}
+            {actionLabel}
           </ThemedText>
         </Pressable>
       )}

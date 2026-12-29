@@ -15,21 +15,26 @@ export type AppNotification = {
   status?: NotificationStatus;
   actionLabel?: string;
   actionRoute?: string;
+  /** Empresa con la que hay que abrir `actionRoute` (se activa antes de navegar). */
+  actionCompanyId?: string;
 };
 
 /**
  * `GET /notifications` no manda `actionLabel`/`actionRoute` a propósito (el backend no se
  * acopla a la navegación del front) — se arman acá a partir de `type`/`companyId`/`invitationId`.
- * `team` queda sin acción: es informativo, no hay pantalla de detalle de un cambio de rol puntual.
+ * `team` y `verification` quedan sin acción: son informativos. Un tipo que esta versión no conoce, también.
  */
-function actionFor(item: NotificationItemView): { actionLabel?: string; actionRoute?: string } {
+function actionFor(item: NotificationItemView): Pick<AppNotification, 'actionLabel' | 'actionRoute' | 'actionCompanyId'> {
   switch (item.type) {
     case 'invitation':
       return { actionLabel: 'Ver invitación', actionRoute: '/perfil/invitaciones' };
     case 'payment':
       if (!PAGOS_HABILITADOS) return {};
       return { actionLabel: 'Ver pagos', actionRoute: `/perfil/pagos?companyId=${item.companyId}` };
-    case 'team':
+    case 'comment':
+      if (!item.postId) return {};
+      return { actionLabel: 'Ver publicación', actionRoute: `/publicacion/${item.postId}?comentarios=1`, actionCompanyId: item.companyId };
+    default:
       return {};
   }
 }

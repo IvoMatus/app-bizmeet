@@ -25,6 +25,8 @@ export const POST_TYPE_LABEL: Record<TipoPublicacion, string> = {
 export function timeAgo(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
   const minutes = Math.floor(diffMs / 60000);
+  // También cubre el reloj del teléfono atrasado respecto del servidor ("Hace -1 min").
+  if (minutes < 1) return 'Hace un momento';
   if (minutes < 60) return `Hace ${minutes} min`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `Hace ${hours} hora${hours === 1 ? '' : 's'}`;

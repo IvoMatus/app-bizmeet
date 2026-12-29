@@ -590,6 +590,8 @@ export type PostView = {
   /** `socialMediaKeys` ya resueltas con las URLs actuales de la empresa (la que ya no tiene se omite). */
   socialMedia: { key: SocialMediaKey; url: string }[];
   impactMetrics: ImpactMetric[];
+  /** Opcional: una API anterior a los comentarios (T3.3) no lo manda. */
+  comentariosCount?: number;
 };
 
 /** RN-PUB-06: lo único que ve el perfil básico de un requerimiento. */
@@ -787,7 +789,8 @@ export async function uploadPostMedia(companyId: string, uri: string, mimeType: 
 
 // --- Notificaciones (T2.5, módulo `notification` de api-bizmeet) ---
 
-export type NotificationItemType = 'invitation' | 'payment' | 'team';
+/** La API puede sumar tipos: un APK ya instalado los recibe igual (ver TYPE_ICON y actionFor). */
+export type NotificationItemType = 'invitation' | 'payment' | 'team' | 'verification' | 'comment';
 export type NotificationItemStatus = 'pending' | 'success' | 'error';
 
 /** GET /notifications — item tal como lo devuelve el backend. `title`/`body` ya vienen armados
@@ -801,8 +804,11 @@ export type NotificationItemView = {
   createdAt: string;
   read: boolean;
   status?: NotificationItemStatus;
-  companyId: string;
+  /** No viene en `verification` de un documento personal. En `comment`, la empresa que publicó. */
+  companyId?: string;
   invitationId?: string;
+  /** Solo `comment`. */
+  postId?: string;
 };
 
 export type NotificationsPage = { items: NotificationItemView[]; nextCursor: string | null };
@@ -1300,6 +1306,47 @@ async function apiRequest<T>(path: string, token: string, fallback: string, init
     throw Object.assign(new Error(body?.message ?? `${fallback} (${response.status}).`), { status: response.status });
   }
   return response.status === 204 ? (undefined as T) : response.json();
+}
+
+// --- Comentarios de una publicación (T3.3) ---
+
+export type ComentarioView = {
+  id: string;
+  postId: string;
+  texto: string;
+  createdAt: string;
+  autor: Contraparte;
+};
+
+/** Tope de `texto` que valida POST /posts/:id/comments (400 si se pasa). */
+export const COMENTARIO_MAX = 1000;
+
+/** GET /posts/:id/comments — más nuevos primero, de a 20. Los ve quien ve la publicación en vista
+ * COMPLETA; si no, 404. */
+export async function fetchPostComments(
+  postId: string,
+  companyId: string,
+  token: string,
+  cursor?: string
+): Promise<{ items: ComentarioView[]; nextCursor: string | null }> {
+  const qs = new URLSearchParams({ companyId, ...(cursor && { cursor }) });
+  return apiRequest(`/posts/${postId}/comments?${qs}`, token, 'No se pudieron cargar los comentarios');
+}
+
+/** POST /posts/:id/comments en nombre de `companyId`. 403 si `derechos.comment` lo niega; 422 si el
+ * texto trae datos de contacto (`message` ya dice cuáles quitar). */
+export async function createPostComment(postId: string, companyId: string, texto: string, token: string): Promise<ComentarioView> {
+  return apiRequest(`/posts/${postId}/comments`, token, 'No se pudo publicar el comentario', {
+    method: 'POST',
+    body: JSON.stringify({ companyId, texto }),
+  });
+}
+
+/** DELETE /posts/:id/comments/:commentId — solo los propios de la empresa activa (si no, 404). */
+export async function deletePostComment(postId: string, commentId: string, companyId: string, token: string): Promise<void> {
+  return apiRequest(`/posts/${postId}/comments/${commentId}?companyId=${companyId}`, token, 'No se pudo eliminar el comentario', {
+    method: 'DELETE',
+  });
 }
 
 function conversationsRequest<T>(path: string, token: string, fallback: string, init?: RequestInit): Promise<T> {

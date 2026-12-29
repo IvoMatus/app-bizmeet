@@ -53,19 +53,32 @@ function rubroPalette(codigo: string | undefined): StatusVariant {
   return RUBRO_PALETTES[sum % RUBRO_PALETTES.length];
 }
 
-// ponytail: el slop de like/comentario se pisa en los 16px de gap entre ellos — inofensivo
-// mientras estén deshabilitados; al habilitarlos con contadores el ancho crece y deja de pisarse.
+// ponytail: el slop de like/comentario se pisa en los 16px de gap entre ellos — inofensivo mientras
+// like esté deshabilitado (gana comentar, que va encima); revisar el gap al habilitarlo.
 const ACTION_HIT_SLOP = 15; // ícono de 15 + 2×15 ≈ 44 de target sin inflar la barra
 
-/** Acción de la barra social — deshabilitada hasta que existan likes/comentarios/guardar/compartir. */
-function BarAction({ label, icon, text, style }: { label: string; icon: SymbolName; text?: string; style?: ViewStyle }) {
+/** Acción de la barra social. Sin `onPress` va deshabilitada (likes/guardar/compartir todavía no existen). */
+function BarAction({
+  label,
+  icon,
+  text,
+  style,
+  onPress,
+}: {
+  label: string;
+  icon: SymbolName;
+  text?: string;
+  style?: ViewStyle;
+  onPress?: () => void;
+}) {
   const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      disabled
-      accessibilityState={{ disabled: true }}
+      disabled={!onPress}
+      accessibilityState={{ disabled: !onPress }}
+      onPress={onPress}
       hitSlop={ACTION_HIT_SLOP}
       style={[styles.barAction, style]}>
       <SymbolView tintColor={theme.textMuted} name={icon} size={15} />
@@ -136,7 +149,7 @@ function PostDescription({ text }: { text: string }) {
 
 /** Tarjeta completa del feed (vista "COMPLETA" de GET /posts/feed, Figma 2043:1778 / 2043:3343):
  * autor + chip de rubro, título, copy, hero con el primer adjunto (ver `post-attachments.tsx`) y
- * barra social estática. Regla del usuario: la escala tipográfica es la del "Nuevo Modo Oscuro"
+ * barra social (solo Comentar está habilitado). Regla del usuario: la escala tipográfica es la del "Nuevo Modo Oscuro"
  * en los dos modos; solo los colores cambian por modo. */
 export function PostCard({ post, rubros }: { post: PostView; rubros: Rubro[] | null }) {
   const theme = useTheme();
@@ -144,6 +157,7 @@ export function PostCard({ post, rubros }: { post: PostView; rubros: Rubro[] | n
   const firstRubro = post.rubros[0];
   const variant = rubroPalette(firstRubro);
   const palette = useStatusPalette(variant);
+  const comentarios = post.comentariosCount ?? 0;
 
   return (
     <Pressable
@@ -209,14 +223,16 @@ export function PostCard({ post, rubros }: { post: PostView; rubros: Rubro[] | n
 
       <PostMediaHero adjuntos={post.adjuntos} />
 
-      {/* TODO T3.3: contadores de likes/comentarios — el backend hoy no los expone, así que van
-          solo los íconos (sin "0" ni números falsos). Guardar/Compartir sin endpoint todavía. */}
+      {/* TODO T3.3: likes — el backend hoy no los expone, así que va solo el ícono (sin "0" ni
+          números falsos). Guardar/Compartir sin endpoint todavía. */}
       <View style={[styles.socialBar, { borderTopColor: theme.surfaceInset }]}>
         <View style={styles.socialLeft}>
           <BarAction label="Me gusta (próximamente)" icon={{ ios: 'heart', android: 'favorite_border', web: 'favorite' }} />
           <BarAction
-            label="Comentar (próximamente)"
+            label={comentarios ? `Comentar, ${comentarios} comentario${comentarios === 1 ? '' : 's'}` : 'Comentar'}
             icon={{ ios: 'bubble.right', android: 'chat_bubble_outline', web: 'chat_bubble' }}
+            text={comentarios ? String(comentarios) : undefined}
+            onPress={() => router.push({ pathname: '/publicacion/[id]', params: { id: post.id, comentarios: '1' } })}
           />
         </View>
         <View style={styles.socialRight}>

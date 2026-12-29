@@ -1,8 +1,8 @@
 import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { useState, type Ref } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, View, type TextInput } from 'react-native';
 
 import { FileAttachmentCard } from '@/components/messages/file-attachment-card';
 import { AttachmentThumbnail } from '@/components/post/attachment-thumbnail';
@@ -41,17 +41,32 @@ type ChatInputDockProps = {
   disabledReason?: string | null;
   /** Texto con el que arranca el input (editable). Solo se lee al montar. */
   initialText?: string;
+  /** Qué se escribe: textos del input y del botón de enviar. */
+  noun?: 'mensaje' | 'comentario';
+  /** false = solo texto, sin botón de adjuntar. */
+  attachments?: boolean;
+  maxLength?: number;
+  inputRef?: Ref<TextInput>;
   /** true = enviado (limpia el dock). Los errores los muestra quien llama. */
   onSend: (input: MensajeInput) => Promise<boolean>;
 };
 
 /**
- * Dock fijo de la conversación (Figma: 60 de alto, adjuntar 40 + input + enviar 40). Sube el
+ * Dock fijo de la conversación y de los comentarios de una publicación (Figma: 60 de alto, adjuntar 40 + input + enviar 40). Sube el
  * adjunto apenas se elige (mismos estados que AttachmentThumbnail) y lo manda sin `url`.
  * ponytail: un adjunto por mensaje (el backend acepta 5) — sumar una fila si producto lo pide.
  * El teclado lo resuelve el KeyboardAvoidingView global de _layout.tsx.
  */
-export function ChatInputDock({ companyId, disabledReason, initialText, onSend }: ChatInputDockProps) {
+export function ChatInputDock({
+  companyId,
+  disabledReason,
+  initialText,
+  noun = 'mensaje',
+  attachments = true,
+  maxLength = 4000,
+  inputRef,
+  onSend,
+}: ChatInputDockProps) {
   const theme = useTheme();
   const getToken = useAuthToken();
   const [text, setText] = useState(initialText ?? '');
@@ -144,38 +159,41 @@ export function ChatInputDock({ companyId, disabledReason, initialText, onSend }
         </View>
       )}
       <View style={styles.row}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Adjuntar archivo"
-          accessibilityHint={hint ?? (pending ? 'Un adjunto por mensaje: quita el actual para elegir otro.' : undefined)}
-          accessibilityState={{ disabled: disabled || pending !== null }}
-          disabled={disabled || pending !== null}
-          hitSlop={Spacing.one}
-          onPress={() =>
-            showAlert('Adjuntar', undefined, [
-              { text: 'Cancelar', style: 'cancel' },
-              { text: 'Documento', onPress: pickDocument },
-              { text: 'Imagen', onPress: pickImage },
-            ])
-          }
-          style={[styles.round, { backgroundColor: theme.surfaceInset, opacity: disabled || pending ? 0.5 : 1 }]}>
-          <SymbolView tintColor={theme.textMuted} name={{ ios: 'paperclip', android: 'attach_file', web: 'attach_file' }} size={20} />
-        </Pressable>
+        {attachments && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Adjuntar archivo"
+            accessibilityHint={hint ?? (pending ? 'Un adjunto por mensaje: quita el actual para elegir otro.' : undefined)}
+            accessibilityState={{ disabled: disabled || pending !== null }}
+            disabled={disabled || pending !== null}
+            hitSlop={Spacing.one}
+            onPress={() =>
+              showAlert('Adjuntar', undefined, [
+                { text: 'Cancelar', style: 'cancel' },
+                { text: 'Documento', onPress: pickDocument },
+                { text: 'Imagen', onPress: pickImage },
+              ])
+            }
+            style={[styles.round, { backgroundColor: theme.surfaceInset, opacity: disabled || pending ? 0.5 : 1 }]}>
+            <SymbolView tintColor={theme.textMuted} name={{ ios: 'paperclip', android: 'attach_file', web: 'attach_file' }} size={20} />
+          </Pressable>
+        )}
         <ThemedTextInput
+          ref={inputRef}
           value={text}
           onChangeText={setText}
           editable={!disabled}
           multiline
-          maxLength={4000}
-          placeholder="Escribe un mensaje…"
+          maxLength={maxLength}
+          placeholder={`Escribe un ${noun}…`}
           placeholderTextColor={theme.textMuted}
-          accessibilityLabel="Escribe un mensaje"
+          accessibilityLabel={`Escribe un ${noun}`}
           accessibilityHint={hint}
           style={[styles.input, { backgroundColor: theme.surfaceInset, color: theme.textPrimary }]}
         />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Enviar mensaje"
+          accessibilityLabel={`Enviar ${noun}`}
           accessibilityHint={hint}
           accessibilityState={{ disabled: !canSend, busy: sending }}
           disabled={!canSend}

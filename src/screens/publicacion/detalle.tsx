@@ -1,13 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, StyleSheet, View, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuthToken } from '@/hooks/use-auth-token';
 
+import { ChatInputDock } from '@/components/messages/chat-input-dock';
 import { ContactButton } from '@/components/messages/contact-button';
+import { PlanNotice } from '@/components/messages/quota-card';
 import { PostAttachmentGallery } from '@/components/post/post-attachment-gallery';
+import { PostComments, usePostComments } from '@/components/post/post-comments';
 import { POST_TYPE_LABEL, timeAgo } from '@/components/post/post-data';
 import { ImpactMetricsGrid, PostChannelsCard } from '@/components/post/post-extras';
 import { rubroNombre, useRubrosCatalog } from '@/components/post/use-rubros-catalog';
@@ -17,31 +20,40 @@ import { EnterpriseLogo } from '@/components/ui/avatar';
 import { Spacing } from '@/constants/theme';
 import { useActiveCompany } from '@/hooks/use-active-company';
 import { useTheme } from '@/hooks/use-theme';
-import { fetchCompany, fetchPost, type CompanyDetail, type PostDetailView } from '@/utils/api';
+import { COMENTARIO_MAX, fetchCompany, fetchPost, type CompanyDetail, type MensajeInput, type PostDetailView } from '@/utils/api';
 
 export default function PublicacionDetalleScreen() {
   const theme = useTheme();
   const getToken = useAuthToken();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { active } = useActiveCompany();
+  // `comentarios=1`: abre en la sección de comentarios ("Comentar" del muro, notificación).
+  const { id, comentarios } = useLocalSearchParams<{ id: string; comentarios?: string }>();
+  const { active, context } = useActiveCompany();
+  const companyId = active?.company.id;
   const [detail, setDetail] = useState<PostDetailView | null>(null);
   const [author, setAuthor] = useState<CompanyDetail | null>(null);
   const { rubros: catalog } = useRubrosCatalog();
   const [error, setError] = useState<string | null>(null);
+  // Solo vale la última carga: al cambiar de empresa activa (abrir desde una notificación), el 404
+  // de la anterior puede llegar después de la respuesta buena.
+  const lastLoad = useRef(0);
 
   const load = useCallback(() => {
+    const viewerId = active?.company.id;
+    const current = ++lastLoad.current;
     getToken()
-      .then((token) => {
+      .then(async (token) => {
         if (!token) throw new Error('No se pudo obtener la sesión.');
-        return fetchPost(id, token, active?.company.id).then(async (response) => {
-          setDetail(response);
-          setError(null);
-          if (response.vista === 'COMPLETA') {
-            setAuthor(await fetchCompany(response.post.companyId, token, active?.company.id).catch(() => null));
-          }
-        });
+        const response = await fetchPost(id, token, viewerId);
+        if (current !== lastLoad.current) return;
+        setDetail(response);
+        setError(null);
+        if (response.vista === 'COMPLETA') {
+          const company = await fetchCompany(response.post.companyId, token, viewerId).catch(() => null);
+          if (current === lastLoad.current) setAuthor(company);
+        }
       })
       .catch((e: Error) => {
+        if (current !== lastLoad.current) return;
         setDetail(null);
         setError(e.message);
       });
@@ -50,6 +62,40 @@ export default function PublicacionDetalleScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const { send, ...comments } = usePostComments(detail?.vista === 'COMPLETA' ? id : null, companyId, (delta) =>
+    setDetail((prev) =>
+      prev?.vista === 'COMPLETA' ? { ...prev, post: { ...prev.post, comentariosCount: (prev.post.comentariosCount ?? 0) + delta } } : prev
+    )
+  );
+  const [sendError, setSendError] = useState<string | null>(null);
+  const inputRef = useRef<TextInput>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const commentsY = useRef(0);
+  // Mientras sea true, la sección de comentarios queda arriba aunque lo de encima termine de cargar
+  // y la mueva. Lo suelta el primer arrastre del usuario.
+  const pinComments = useRef(comentarios === '1');
+
+  function showComments() {
+    pinComments.current = true;
+    scrollRef.current?.scrollTo({ y: commentsY.current });
+  }
+
+  async function onSend({ texto }: MensajeInput): Promise<boolean> {
+    if (!texto) return false;
+    setSendError(null);
+    try {
+      await send(texto);
+      showComments();
+      AccessibilityInfo.announceForAccessibility('Comentario publicado');
+      return true;
+    } catch (e) {
+      const { message } = e as Error;
+      setSendError(message);
+      AccessibilityInfo.announceForAccessibility(message);
+      return false;
+    }
+  }
 
   if (error) {
     return (
@@ -116,10 +162,13 @@ export default function PublicacionDetalleScreen() {
   }
 
   const post = detail.post;
+  const canComment = context?.derechos.comment?.permitida !== false;
+  const isClub = active?.company.tipo === 'CLUB';
 
   return (
     <ThemedView type="screenBackground" style={styles.flex}>
-      <SafeAreaView style={styles.flex}>
+      {/* Sin inset inferior: ya lo pone la barra de (tabs) y separaría el campo de comentar. */}
+      <SafeAreaView edges={['top']} style={styles.flex}>
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
@@ -144,7 +193,14 @@ export default function PublicacionDetalleScreen() {
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView
+          ref={scrollRef}
+          style={styles.flex}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          onScrollBeginDrag={() => {
+            pinComments.current = false;
+          }}>
           {/* RN-PUB-06: el perfil básico no ve adjuntos de requerimientos — viene vacío, no es error. */}
           <PostAttachmentGallery adjuntos={post.adjuntos} />
 
@@ -206,7 +262,7 @@ export default function PublicacionDetalleScreen() {
           <PostChannelsCard socialMedia={post.socialMedia} companyName={post.empresa?.name ?? author?.name ?? null} />
 
           <View style={[styles.card, styles.reactionsCard, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
-            {/* TODO T3.3: likes/comentarios reales — el backend hoy no expone contadores. */}
+            {/* TODO T3.3: likes reales — el backend hoy no los expone. */}
             <Pressable accessibilityRole="button" accessibilityLabel="Me gusta (próximamente)" disabled accessibilityState={{ disabled: true }} style={styles.reactionButton}>
               <SymbolView tintColor={theme.textMuted} name={{ ios: 'heart', android: 'favorite_border', web: 'favorite' }} size={18} />
               <ThemedText type="small" numberOfLines={1} style={{ color: theme.textMuted }}>
@@ -215,12 +271,13 @@ export default function PublicacionDetalleScreen() {
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Comentar, próximamente"
-              accessibilityState={{ disabled: true }}
-              disabled
+              accessibilityLabel="Comentar"
+              onPress={() => {
+                showComments();
+                inputRef.current?.focus();
+              }}
               style={styles.reactionButton}>
               <SymbolView tintColor={theme.textMuted} name={{ ios: 'bubble.right', android: 'chat_bubble_outline', web: 'chat_bubble' }} size={18} />
-              {/* "(próximamente)" vive en el accessibilityLabel — visible queda corto, igual que "Me gusta", para no desbordar la fila con Inter (más ancha que Roboto). */}
               <ThemedText type="small" numberOfLines={1} style={{ color: theme.textMuted }}>
                 Comentar
               </ThemedText>
@@ -232,7 +289,52 @@ export default function PublicacionDetalleScreen() {
               </ThemedText>
             </Pressable>
           </View>
+
+          <View
+            onLayout={(e) => {
+              commentsY.current = e.nativeEvent.layout.y;
+              // Un cuadro después: onLayout llega antes de que la vista nativa crezca y el scroll se
+              // cortaba en el alto anterior.
+              requestAnimationFrame(() => {
+                if (pinComments.current) scrollRef.current?.scrollTo({ y: commentsY.current, animated: false });
+              });
+            }}>
+            <PostComments
+              {...comments}
+              loadMore={() => {
+                pinComments.current = false;
+                return comments.loadMore();
+              }}
+              count={post.comentariosCount}
+              companyId={companyId}
+            />
+          </View>
         </ScrollView>
+
+        {(sendError || !canComment) && (
+          <View style={styles.notice}>
+            <PlanNotice
+              message={
+                canComment
+                  ? sendError!
+                  : isClub
+                    ? 'El Club puede ver los comentarios, pero no comentar.'
+                    : 'Tu empresa no puede comentar con su plan actual.'
+              }
+              planCta={!canComment && !isClub}
+            />
+          </View>
+        )}
+        {companyId && canComment && (
+          <ChatInputDock
+            companyId={companyId}
+            noun="comentario"
+            attachments={false}
+            maxLength={COMENTARIO_MAX}
+            inputRef={inputRef}
+            onSend={onSend}
+          />
+        )}
       </SafeAreaView>
     </ThemedView>
   );
@@ -274,7 +376,11 @@ const styles = StyleSheet.create({
   content: {
     gap: Spacing.three,
     paddingHorizontal: Spacing.three,
-    paddingBottom: Spacing.six,
+    paddingBottom: Spacing.four,
+  },
+  notice: {
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
   },
   card: {
     borderRadius: 12,
