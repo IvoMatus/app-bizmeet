@@ -11,8 +11,9 @@ import { rubroNombre, useRubrosCatalog } from '@/components/post/use-rubros-cata
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useActiveCompany } from '@/hooks/use-active-company';
 import { useTheme } from '@/hooks/use-theme';
-import { fetchMyCompanies, fetchPostQuota, fetchPostsFeed, type PostQuotaView, type PostView, type Rubro, type TipoPublicacion } from '@/utils/api';
+import { fetchPostQuota, fetchPostsFeed, type PostQuotaView, type PostView, type Rubro, type TipoPublicacion } from '@/utils/api';
 
 // Punto de entrada: botón "lista" en el header de Inicio (ver src/app/(tabs)/index.tsx).
 // No hay frame de Figma para esta pantalla — extrapolada del patrón de CompanyCard/"Mis Empresas".
@@ -86,49 +87,54 @@ function MyPostCard({ post, rubros }: { post: PostView; rubros: Rubro[] | null }
 }
 
 export default function MisPublicacionesScreen() {
+  const { active } = useActiveCompany();
+  // `key`: al cambiar la empresa activa se monta de nuevo, así no quedan a la vista publicaciones
+  // ni cupos de la anterior, ni pisa los nuevos una respuesta suya que llegue tarde.
+  return <MisPublicaciones key={active?.company.id} />;
+}
+
+function MisPublicaciones() {
   const theme = useTheme();
   const getToken = useAuthToken();
-  const [companyId, setCompanyId] = useState<string | null>(null);
-  const [posts, setPosts] = useState<PostView[] | null>(null);
+  const { active, error: companyError, reload: reloadCompany } = useActiveCompany();
+  const companyId = active?.company.id;
+  const [loadedPosts, setPosts] = useState<PostView[] | null>(null);
   const [postsError, setPostsError] = useState<string | null>(null);
   const [quota, setQuota] = useState<PostQuotaView | null>(null);
   const [quotaError, setQuotaError] = useState<string | null>(null);
   const { rubros: catalog } = useRubrosCatalog();
 
-  const loadQuota = useCallback(
-    (id: string) => {
-      setQuotaError(null);
-      getToken()
-        .then((token) => {
-          if (!token) throw new Error('No se pudo obtener la sesión.');
-          return fetchPostQuota(id, token);
-        })
-        .then(setQuota)
-        .catch((e: Error) => setQuotaError(e.message));
-    },
-    [getToken]
-  );
+  // Sin empresa (`active === null`) no hay nada que pedir: lista vacía.
+  const posts = active === null ? [] : loadedPosts;
+  // Sin empresa activa todavía, lo que pudo fallar es la carga de empresas del provider.
+  const error = active ? postsError : companyError;
 
-  const load = useCallback(() => {
+  const loadQuota = useCallback(() => {
+    if (!companyId) return;
+    setQuotaError(null);
     getToken()
       .then((token) => {
         if (!token) throw new Error('No se pudo obtener la sesión.');
-        return fetchMyCompanies(token).then((mine) => {
-          const active = mine[0]?.company.id ?? null;
-          setCompanyId(active);
-          if (!active) return [];
-          loadQuota(active);
-          return fetchPostsFeed({ companyId: active, limit: 50 }, token).then((feed) =>
-            feed.vista === 'COMPLETA' ? feed.items.filter((item) => item.companyId === active) : []
-          );
-        });
+        return fetchPostQuota(companyId, token);
       })
-      .then((next) => {
-        setPosts(next);
+      .then(setQuota)
+      .catch((e: Error) => setQuotaError(e.message));
+  }, [companyId, getToken]);
+
+  const load = useCallback(() => {
+    if (!companyId) return;
+    loadQuota();
+    getToken()
+      .then((token) => {
+        if (!token) throw new Error('No se pudo obtener la sesión.');
+        return fetchPostsFeed({ companyId, limit: 50 }, token);
+      })
+      .then((feed) => {
+        setPosts(feed.vista === 'COMPLETA' ? feed.items.filter((item) => item.companyId === companyId) : []);
         setPostsError(null);
       })
       .catch((e: Error) => setPostsError(e.message));
-  }, [getToken, loadQuota]);
+  }, [companyId, getToken, loadQuota]);
 
   // Al enfocar (no solo al montar): vuelve de Editar con los cambios ya guardados.
   useFocusEffect(load);
@@ -153,17 +159,17 @@ export default function MisPublicacionesScreen() {
         <ThemedText type="small" style={{ color: theme.textMuted, paddingHorizontal: Spacing.three }}>
           Cupos de este mes
         </ThemedText>
-        {companyId && <QuotaRow quota={quota} error={quotaError} onRetry={() => loadQuota(companyId)} />}
+        {companyId && <QuotaRow quota={quota} error={quotaError} onRetry={loadQuota} />}
 
-        {postsError && (
-          <Pressable onPress={load} accessibilityRole="button" accessibilityLabel="Reintentar">
+        {error && (
+          <Pressable onPress={active ? load : reloadCompany} accessibilityRole="button" accessibilityLabel="Reintentar">
             <ThemedText style={{ color: theme.textMuted, textAlign: 'center', marginTop: Spacing.three }}>
-              {postsError} Toca para reintentar.
+              {error} Toca para reintentar.
             </ThemedText>
           </Pressable>
         )}
 
-        {!posts && !postsError && <ActivityIndicator color={theme.accent} style={styles.loading} />}
+        {!posts && !error && <ActivityIndicator color={theme.accent} style={styles.loading} />}
 
         {posts && (
           <FlatList
