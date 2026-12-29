@@ -10,14 +10,13 @@ import { useProfileAvatar } from '@/hooks/use-profile-avatar';
 
 /**
  * Header de la pantalla raíz de una pestaña: topbar compartido + aviso de pago pendiente de la
- * empresa activa. El subtítulo es `title` de la ruta (estático, u override vía
- * `navigation.setOptions`, ver (home)/index.tsx) y es tocable si hay al menos una empresa: abre
- * el selector de empresa activa (T2.5).
+ * empresa activa. El subtítulo es el nombre de la empresa activa y es tocable: abre el selector
+ * (T2.5). Sin empresas (o mientras cargan) es el `title` de la ruta, sin tocar.
  */
 export function TabHeader({ title }: { title?: string }) {
   const avatar = useProfileAvatar();
   const { unread } = useUnreadNotifications();
-  const { companies } = useActiveCompany();
+  const { active } = useActiveCompany();
   const [switcherOpen, setSwitcherOpen] = useState(false);
 
   return (
@@ -25,8 +24,8 @@ export function TabHeader({ title }: { title?: string }) {
       <ProfileTopBar
         avatar={avatar}
         hasUnread={unread > 0}
-        subtitle={title}
-        onPressSubtitle={companies && companies.length > 0 ? () => setSwitcherOpen(true) : undefined}
+        subtitle={active?.company.name ?? title}
+        onPressSubtitle={active ? () => setSwitcherOpen(true) : undefined}
       />
       <PendingPaymentBanner />
       <CompanySwitcherSheet visible={switcherOpen} onClose={() => setSwitcherOpen(false)} />

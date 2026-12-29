@@ -21,6 +21,9 @@ export default function EmpresaScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: theme.screenBackground }]}>
       <ScrollView contentContainerStyle={styles.content}>
+        <ThemedText type="h1" accessibilityRole="header" style={{ color: theme.textPrimary }}>
+          Mis Empresas
+        </ThemedText>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Registrar Nueva Empresa"

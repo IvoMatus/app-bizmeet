@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
@@ -24,18 +24,11 @@ let feedBootLogged = false;
 export default function InicioScreen() {
   const theme = useTheme();
   const getToken = useAuthToken();
-  const navigation = useNavigation();
   // Id de la última publicación creada (lo pone publicacion/crear al volver): recarga el feed.
   const { publicada } = useLocalSearchParams<{ publicada?: string }>();
   const { active, error: companyError, reload: reloadCompany } = useActiveCompany();
   const { rubros: catalog } = useRubrosCatalog();
   const { blocked } = useCompanyBlocked(active?.company.id);
-
-  // El topbar es compartido (ver app-tabs.tsx) y lee el título de las opciones de la ruta —
-  // esta pantalla es la única tab con subtítulo dinámico (nombre de la empresa activa).
-  useEffect(() => {
-    navigation.setOptions({ title: active?.company.name ?? 'Muro General' });
-  }, [navigation, active]);
 
   const [category, setCategory] = useState(GENERAL_FEED);
   const [filters, setFilters] = useState<AppliedFilters>(EMPTY_FILTERS);

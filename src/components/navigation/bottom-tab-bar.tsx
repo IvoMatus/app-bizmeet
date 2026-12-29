@@ -26,13 +26,13 @@ const BOTTOM_NAV_ITEMS: NavItem[] = [
 
 type BottomTabBarProps = Pick<TabsBarProps, 'state' | 'navigation'>;
 
-/** Barra inferior compartida de 6 destinos. "Empresa" usa el logo de la empresa activa y "Perfil" el avatar. */
+/** Barra inferior compartida de 6 destinos. "Empresa" usa el logo y el nombre de la empresa activa y "Perfil" el avatar. */
 export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   const theme = useTheme();
   const avatar = useProfileAvatar();
   // Sale del provider compartido: editar empresa llama `reload()` tras subir el logo y el
   // selector de empresa cambia `active`, así que la barra se actualiza sola en ambos casos.
-  const companyLogo = useActiveCompany().active?.company.logoUrl;
+  const company = useActiveCompany().active?.company;
   // Equivalente a `tabBarHideOnKeyboard` (no aplica con `tabBar` custom): con el
   // KeyboardAvoidingView del root `_layout.tsx` la barra subiría sobre el teclado, con su inset
   // inferior, y le comería alto al formulario.
@@ -61,6 +61,7 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
           if (!route) return null;
           const active = state.routes[state.index].key === route.key;
           const color = active ? theme.accent : theme.textMuted;
+          const companyName = item.key === '(company)' ? company?.name : undefined;
           // Press canónico de tabs: `tabPress` + navigate si no es la activa. En la activa, el
           // Stack de la pestaña escucha `tabPress` y vuelve a su raíz (popToTop) — eso remueve
           // pantallas, así que una hija con cambios sin guardar lo frena con su propio
@@ -78,14 +79,13 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
             <Pressable
               key={item.key}
               accessibilityRole="tab"
-              accessibilityLabel={item.label}
+              accessibilityLabel={companyName ? `${item.label}: ${companyName}` : item.label}
               accessibilityState={{ selected: active }}
               onPress={onPress}
-              style={styles.item}>
+              style={[styles.item, item.key === '(company)' && styles.companyItem]}>
               {item.key === '(company)' ? (
                 <View style={[styles.circle, { backgroundColor: theme.buttonDark }]}>
-                  <EnterpriseLogo uri={companyLogo} size={30} round />
-                  <View style={[styles.badge, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]} />
+                  <EnterpriseLogo uri={company?.logoUrl} size={30} round />
                 </View>
               ) : item.key === 'perfil' ? (
                 <PersonAvatar uri={avatar} size={36} ring={{ width: 2, color: theme.accent }} />
@@ -98,7 +98,9 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
                   {item.icon && <ProfileIcon name={item.icon} color={color} width={18} height={18} />}
                 </View>
               )}
-              <ThemedText style={[styles.label, { color }]}>{item.label}</ThemedText>
+              <ThemedText numberOfLines={1} style={[styles.label, { color }]}>
+                {companyName ?? item.label}
+              </ThemedText>
             </Pressable>
           );
         })}
@@ -122,6 +124,14 @@ const styles = StyleSheet.create({
     gap: Spacing.half,
     minWidth: 48,
     minHeight: 44,
+    flexShrink: 1,
+  },
+  // El ancho no depende del nombre (así no mueve las otras pestañas): parte del mínimo y crece hasta
+  // 72 solo con el lugar que sobra. Con letra grande o pantalla angosta cede antes que las demás.
+  companyItem: {
+    flexBasis: 48,
+    flexGrow: 1,
+    maxWidth: 72,
   },
   circle: {
     width: 36,
@@ -129,15 +139,6 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  badge: {
-    position: 'absolute',
-    right: -2,
-    bottom: -2,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 1,
   },
   label: {
     fontSize: 12,

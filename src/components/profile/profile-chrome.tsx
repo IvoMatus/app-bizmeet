@@ -18,7 +18,7 @@ type ProfileChromeProps = {
   /** URL de la foto, o null para la silueta genérica. */
   avatar: string | null;
   hasUnread: boolean;
-  /** Subtítulo bajo "BizAInet" (p. ej. "Mi Perfil", "Mis Empresas"). */
+  /** Subtítulo bajo "BizAInet": la empresa activa o, sin empresa, el título de la pantalla. */
   subtitle?: string;
   /** Si se pasa, el subtítulo se vuelve tocable (abre el selector de empresa activa, T2.5). */
   onPressSubtitle?: () => void;
@@ -52,7 +52,7 @@ export function ProfileTopBar({ avatar, hasUnread, subtitle = 'Mi Perfil', onPre
           <View style={[styles.brandMark, { backgroundColor: theme.accentSoft }]}>
             <ProfileIcon name="brand" color={theme.accent} width={18} height={18} />
           </View>
-          <View>
+          <View style={styles.brandText}>
             <View style={styles.brandNameRow}>
               <ThemedText style={[styles.brandName, { color: theme.textPrimary }]}>
                 BizAInet
@@ -66,12 +66,13 @@ export function ProfileTopBar({ avatar, hasUnread, subtitle = 'Mi Perfil', onPre
             {onPressSubtitle ? (
               <Pressable
                 accessibilityRole="button"
-                // No `subtitle`: solo en Inicio es el nombre de la empresa, en las demás es el título de la pestaña.
-                accessibilityLabel={`Empresa activa: ${company?.name ?? 'sin elegir'}. Toca para cambiar de empresa.`}
+                accessibilityLabel={`Empresa activa: ${subtitle}. Toca para cambiar de empresa.`}
                 onPress={onPressSubtitle}
                 hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
                 style={styles.subtitleButton}>
-                <ThemedText style={[styles.subtitle, { color: theme.textMuted }]}>{subtitle}</ThemedText>
+                <ThemedText numberOfLines={1} style={[styles.subtitle, { color: theme.textMuted }]}>
+                  {subtitle}
+                </ThemedText>
                 <SymbolView tintColor={theme.textMuted} name={{ ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }} size={12} />
               </Pressable>
             ) : (
@@ -180,11 +181,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two + Spacing.half,
     borderBottomWidth: 1,
+    gap: Spacing.two,
   },
+  // flexShrink hasta el subtítulo: un nombre largo se corta con "…" y no empuja la campana ni el avatar.
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
+    flexShrink: 1,
+  },
+  brandText: {
+    flexShrink: 1,
   },
   brandMark: {
     width: 36,
@@ -214,6 +221,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 11,
     fontWeight: '500',
+    flexShrink: 1,
   },
   subtitleButton: {
     flexDirection: 'row',
