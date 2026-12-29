@@ -36,7 +36,7 @@ function AttachmentSlide({ adjunto, index, total, width, height, onPressImage }:
     );
   }
 
-  if (adjunto.tipo === 'VIDEO') return <PostVideo url={adjunto.url} style={[styles.slide, { width, height }]} />;
+  if (adjunto.tipo === 'VIDEO') return <PostVideo url={adjunto.url} posterUrl={adjunto.posterUrl} style={[styles.slide, { width, height }]} />;
 
   return (
     <View style={[styles.slide, styles.placeholder, { width, height, backgroundColor: theme.surfaceInset, borderColor: theme.surfaceBorder }]}>

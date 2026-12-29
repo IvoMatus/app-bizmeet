@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
@@ -7,18 +8,21 @@ import { ThemedText } from '@/components/themed-text';
 import { MediaModal } from '@/components/ui/media-modal';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { withStableCacheKey } from '@/utils/image';
 
 /**
  * Video adjunto a una publicación: portada liviana (sin reproductor) y, al tocarla, el reproductor a
  * pantalla completa. Así el muro nunca monta un reproductor por tarjeta ni hace autoplay (scroll,
  * ver commit 457b3a6): el `VideoPlayer` existe solo mientras el modal está abierto.
- * ponytail: la portada no muestra un fotograma del video porque la API guarda el archivo tal cual y
- * no genera miniatura. Sacar un fotograma en el cliente obligaría a descargar el video en cada
- * tarjeta. Si se quiere una miniatura real, que la API guarde un poster al subir el video.
+ * La portada es la imagen que se subió junto con el video (`posterUrl`); los videos sin portada, o si
+ * la imagen no carga, muestran un recuadro oscuro.
  */
-export function PostVideo({ url, style }: { url: string | undefined; style?: StyleProp<ViewStyle> }) {
+export function PostVideo({ url, posterUrl, style }: { url: string | undefined; posterUrl?: string; style?: StyleProp<ViewStyle> }) {
   const theme = useTheme();
   const [playing, setPlaying] = useState(false);
+  // La URL y no un booleano: al refrescar llega otra firmada y hay que volver a intentar.
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const hasPoster = !!posterUrl && posterUrl !== failedUrl;
 
   return (
     <>
@@ -28,12 +32,23 @@ export function PostVideo({ url, style }: { url: string | undefined; style?: Sty
         disabled={!url}
         onPress={() => setPlaying(true)}
         style={[styles.poster, { backgroundColor: theme.buttonDark }, style]}>
+        {hasPoster && (
+          <Image
+            source={withStableCacheKey({ uri: posterUrl })}
+            cachePolicy="memory-disk"
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            onError={() => setFailedUrl(posterUrl)}
+          />
+        )}
         <View style={[styles.playCircle, { backgroundColor: theme.mediaScrim }]}>
           <SymbolView tintColor={theme.onMedia} name={{ ios: 'play.fill', android: 'play_arrow', web: 'play_arrow' }} size={32} />
         </View>
-        <ThemedText type="smallBold" style={{ color: theme.onMedia }}>
-          Video
-        </ThemedText>
+        {!hasPoster && (
+          <ThemedText type="smallBold" style={{ color: theme.onMedia }}>
+            Video
+          </ThemedText>
+        )}
       </Pressable>
       {playing && url && <VideoPlayerModal url={url} onClose={() => setPlaying(false)} />}
     </>

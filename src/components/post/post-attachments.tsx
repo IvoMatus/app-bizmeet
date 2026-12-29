@@ -36,7 +36,7 @@ export function PostMediaHero({ adjuntos }: { adjuntos: AdjuntoView[] }) {
           onError={(event) => console.warn('[post][diag] <Image> no pudo cargar', first.url, event.error)}
         />
       ) : first.tipo === 'VIDEO' ? (
-        <PostVideo url={first.url} style={StyleSheet.absoluteFill} />
+        <PostVideo url={first.url} posterUrl={first.posterUrl} style={StyleSheet.absoluteFill} />
       ) : (
         <View style={styles.placeholder}>
           <SymbolView tintColor={theme.textMuted} name={{ ios: 'photo', android: 'image', web: 'image' }} size={36} />

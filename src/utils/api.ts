@@ -558,8 +558,10 @@ export type SubtipoPublicacion = 'SERVICIO' | 'PRODUCTO' | 'TRABAJO';
 
 /** `url` solo viene en `GET /posts/feed` y `GET /posts/:id` (firmada, vence a los 15 min — no
  * cachear el valor, volver a pedir el post/feed en vez de reusarla). `POST /posts` no la manda
- * ni la espera: ahí `adjuntos` va solo con `{ tipo, key }`. */
-export type AdjuntoView = { tipo: 'IMAGEN' | 'VIDEO'; key: string; url?: string };
+ * ni la espera: ahí `adjuntos` va solo con `{ tipo, key }`.
+ * Portada de un video: `posterKey` (una imagen subida por `POST /posts/media`) es opcional al crear
+ * o editar, y sin portada se omite (null o '' dan 400). `posterUrl` viene firmada, igual que `url`. */
+export type AdjuntoView = { tipo: 'IMAGEN' | 'VIDEO'; key: string; url?: string; posterKey?: string; posterUrl?: string };
 
 /** `rubros` son códigos del catálogo de rubros (ver `fetchRubros`), no texto libre. */
 export type RubroCodigo = string;

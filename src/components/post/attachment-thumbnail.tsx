@@ -1,4 +1,5 @@
 import { SymbolView } from 'expo-symbols';
+import { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 
 import type { PostAttachment } from '@/components/post/use-post-attachments';
@@ -15,7 +16,7 @@ export function AttachmentThumbnail({
   onRetry,
 }: {
   // Lo usa también el dock del chat (sin `tipo`): sin `tipo` se trata como foto.
-  attachment: Pick<PostAttachment, 'uri' | 'key' | 'status' | 'error'> & Partial<Pick<PostAttachment, 'tipo' | 'durationMs'>>;
+  attachment: Pick<PostAttachment, 'uri' | 'key' | 'status' | 'error'> & Partial<Pick<PostAttachment, 'tipo' | 'durationMs' | 'posterUrl'>>;
   isMain: boolean;
   onRemove: () => void;
   onRetry: () => void;
@@ -24,18 +25,28 @@ export function AttachmentThumbnail({
   const overlayBg = theme.screenOverlay;
   const isVideo = attachment.tipo === 'VIDEO';
   const noun = isVideo ? 'video' : 'foto';
+  const [failedPoster, setFailedPoster] = useState<string>();
+  const poster = attachment.posterUrl !== failedPoster ? attachment.posterUrl : undefined;
+  const videoColor = poster ? theme.onMedia : theme.onButtonDark;
 
   return (
     <View style={styles.slot}>
       {isVideo ? (
-        // RN Image no dibuja un fotograma de un video local: ícono + duración.
+        // Portada con el ícono de reproducir encima; sin portada, ícono de video. En ambos, la duración.
         <View style={[styles.image, styles.overlay, { backgroundColor: theme.buttonDark }]}>
-          <SymbolView tintColor={theme.onButtonDark} name={{ ios: 'video.fill', android: 'videocam', web: 'videocam' }} size={24} />
-          {attachment.durationMs != null && (
-            <ThemedText type="small" style={{ color: theme.onButtonDark, fontSize: 11 }}>
-              {formatDuration(attachment.durationMs)}
-            </ThemedText>
-          )}
+          {poster && <Image source={{ uri: poster }} style={styles.image} onError={() => setFailedPoster(poster)} />}
+          <View style={[styles.videoBadge, poster && { backgroundColor: theme.mediaScrim }]}>
+            <SymbolView
+              tintColor={videoColor}
+              name={poster ? { ios: 'play.fill', android: 'play_arrow', web: 'play_arrow' } : { ios: 'video.fill', android: 'videocam', web: 'videocam' }}
+              size={24}
+            />
+            {attachment.durationMs != null && (
+              <ThemedText type="small" style={{ color: videoColor, fontSize: 11 }}>
+                {formatDuration(attachment.durationMs)}
+              </ThemedText>
+            )}
+          </View>
         </View>
       ) : (
         <Image source={{ uri: attachment.uri }} style={styles.image} />
@@ -105,6 +116,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.half,
+  },
+  videoBadge: {
+    alignItems: 'center',
+    gap: Spacing.half,
+    padding: Spacing.one,
+    borderRadius: Spacing.two,
   },
   mainBadge: {
     position: 'absolute',

@@ -5,6 +5,7 @@ import { useAuthToken } from '@/hooks/use-auth-token';
 
 import { showAlert } from '@/components/ui/app-alert';
 import { uploadPostMedia, type AdjuntoView } from '@/utils/api';
+import { createVideoPoster } from '@/utils/video-poster';
 
 export type AttachmentStatus = 'uploading' | 'done' | 'error';
 
@@ -16,6 +17,9 @@ export type PostAttachment = {
   durationMs?: number | null;
   key: string | null;
   url?: string;
+  /** Solo video con portada: la key que se manda al publicar y la imagen para la vista previa. */
+  posterKey?: string;
+  posterUrl?: string;
   status: AttachmentStatus;
   error?: string;
 };
@@ -57,19 +61,32 @@ export function usePostAttachments(companyId: string) {
   const [attachments, setAttachments] = useState<PostAttachment[]>([]);
 
   const upload = useCallback(
-    async (uri: string, mimeType: string) => {
-      setAttachments((prev) => prev.map((a) => (a.uri === uri ? { ...a, status: 'uploading', error: undefined } : a)));
+    async ({ uri, mimeType, tipo, durationMs }: Pick<PostAttachment, 'uri' | 'mimeType' | 'tipo' | 'durationMs'>) => {
+      const update = (changes: Partial<PostAttachment>) =>
+        setAttachments((prev) => prev.map((a) => (a.uri === uri ? { ...a, ...changes } : a)));
+      update({ status: 'uploading', error: undefined });
       try {
         const token = await getToken();
         if (!token) throw new Error('No se pudo obtener la sesión.');
-        const adjunto = await uploadPostMedia(companyId, uri, mimeType, token);
-        setAttachments((prev) =>
-          prev.map((a) => (a.uri === uri ? { ...a, key: adjunto.key, url: adjunto.url, status: 'done' } : a))
-        );
+        // Portada del video: opcional, si falla sacarla o subirla el video se publica sin ella.
+        const uploadPoster = async () => {
+          const posterUrl = await createVideoPoster(uri, durationMs);
+          update({ posterUrl });
+          return (await uploadPostMedia(companyId, posterUrl, 'image/jpeg', token)).key;
+        };
+        const [adjunto, posterKey] = await Promise.all([
+          uploadPostMedia(companyId, uri, mimeType, token),
+          tipo === 'VIDEO'
+            ? uploadPoster().catch((e: Error) => {
+                console.warn('[post] video sin portada:', e.message);
+                return undefined;
+              })
+            : undefined,
+        ]);
+        // Sin `posterKey` no se muestra tampoco en la vista previa: se ve lo que se va a publicar.
+        update({ key: adjunto.key, url: adjunto.url, status: 'done', ...(!posterKey && { posterUrl: undefined }), posterKey });
       } catch (e) {
-        setAttachments((prev) =>
-          prev.map((a) => (a.uri === uri ? { ...a, status: 'error', error: (e as Error).message } : a))
-        );
+        update({ status: 'error', error: (e as Error).message });
       }
     },
     [companyId, getToken]
@@ -78,7 +95,7 @@ export function usePostAttachments(companyId: string) {
   const start = useCallback(
     (attachment: Omit<PostAttachment, 'key' | 'status'>) => {
       setAttachments((prev) => [...prev, { ...attachment, key: null, status: 'uploading' }]);
-      upload(attachment.uri, attachment.mimeType);
+      upload(attachment);
     },
     [upload]
   );
@@ -131,7 +148,7 @@ export function usePostAttachments(companyId: string) {
 
   /** Edición: arranca con los adjuntos ya guardados (subidos: `done` con su key; `url` firmada para verlos). */
   const seed = useCallback((adjuntos: AdjuntoView[]) => {
-    setAttachments(adjuntos.map((a) => ({ uri: a.url ?? a.key, tipo: a.tipo, mimeType: '', key: a.key, url: a.url, status: 'done' })));
+    setAttachments(adjuntos.map((a) => ({ ...a, uri: a.url ?? a.key, mimeType: '', status: 'done' })));
   }, []);
 
   const remove = useCallback((uri: string) => {
@@ -141,7 +158,7 @@ export function usePostAttachments(companyId: string) {
   const retry = useCallback(
     (uri: string) => {
       const attachment = attachments.find((a) => a.uri === uri);
-      if (attachment) upload(attachment.uri, attachment.mimeType);
+      if (attachment) upload(attachment);
     },
     [attachments, upload]
   );

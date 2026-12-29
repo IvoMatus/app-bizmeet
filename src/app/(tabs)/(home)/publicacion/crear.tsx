@@ -414,11 +414,11 @@ export default function CrearPublicacionScreen() {
   function onSubmit(data: CreatePostForm) {
     if (!canPublish || submitting) return;
     setSubmitting(true);
-    // Fotos primero: el muro muestra el primer adjunto como portada y el video no trae miniatura.
+    // Fotos primero: el muro muestra el primer adjunto como portada y el video puede no tener miniatura.
     const adjuntos: AdjuntoView[] = attachments
       .filter((a): a is typeof a & { key: string } => a.status === 'done' && a.key !== null)
       .sort((a, b) => Number(a.tipo === 'VIDEO') - Number(b.tipo === 'VIDEO'))
-      .map((a) => ({ tipo: a.tipo, key: a.key }));
+      .map((a) => ({ tipo: a.tipo, key: a.key, ...(a.posterKey && { posterKey: a.posterKey }) }));
 
     if (postId) {
       // Solo lo que cambió, para no pisar cambios hechos desde otro lado.
