@@ -196,6 +196,19 @@ export function Step1PersonalData({ onSubmit, submitLabel = 'Continuar al Paso 2
         <ProfilePhotoPicker control={control} />
       </ThemedView>
 
+      <ThemedView type="card" style={styles.card}>
+        <ThemedView type="cardElevated" style={styles.badge}>
+          <ThemedText type="small" themeColor="accent">
+            REVISIÓN MANUAL
+          </ThemedText>
+        </ThemedView>
+        <ThemedText type="smallBold">Fotografía de documento de identificación</ThemedText>
+        <ThemedText type="small" themeColor="textMuted">
+          Sube una foto clara de tu INE, pasaporte o cédula. Un administrador la revisará antes de validar tu cuenta.
+        </ThemedText>
+        <DocumentPhotoPicker control={control} />
+      </ThemedView>
+
       <FormInput
         control={control}
         name="nombre"
@@ -303,19 +316,6 @@ export function Step1PersonalData({ onSubmit, submitLabel = 'Continuar al Paso 2
       <ThemedText type="small" themeColor="textMuted">
         OFICIAL — el formato cambia según el país (CURP México, RUT Chile, RUC/DNI Perú).
       </ThemedText>
-
-      <ThemedView type="card" style={styles.card}>
-        <ThemedView type="cardElevated" style={styles.badge}>
-          <ThemedText type="small" themeColor="accent">
-            REVISIÓN MANUAL
-          </ThemedText>
-        </ThemedView>
-        <ThemedText type="smallBold">Fotografía de documento de identificación</ThemedText>
-        <ThemedText type="small" themeColor="textMuted">
-          Sube una foto clara de tu INE, pasaporte o cédula. Un administrador la revisará antes de validar tu cuenta.
-        </ThemedText>
-        <DocumentPhotoPicker control={control} />
-      </ThemedView>
 
       <ThemedView type="cardElevated" style={styles.card}>
         <ThemedText type="smallBold" themeColor="accent">
