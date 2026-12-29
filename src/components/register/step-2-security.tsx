@@ -1,7 +1,7 @@
 import { type TextInputRef } from '@expo/ui';
 import { SymbolView } from 'expo-symbols';
 import { useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useForm } from 'react-hook-form';
 
 import { PrimaryButton } from '@/components/register/primary-button';
@@ -123,20 +123,6 @@ export function Step2Security({ onSubmit, submitting }: Step2SecurityProps) {
         onPress={handleSubmit(onSubmit)}
         disabled={submitting}
       />
-
-      {/* ponytail: onPress de Google sign-in todavía no está implementado (pendiente aparte de a11y) */}
-      <Pressable style={styles.googleLink} accessibilityRole="button">
-        <ThemedText type="link" themeColor="accent">
-          ¿Prefieres conectar con Google? Acceso directo
-        </ThemedText>
-        <SymbolView
-          tintColor={theme.accent}
-          name={{ ios: 'arrow.up.right.square', android: 'link', web: 'link' }}
-          size={12}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        />
-      </Pressable>
     </View>
   );
 }
@@ -169,11 +155,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.one,
     width: '47%',
-  },
-  googleLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.one,
   },
 });
