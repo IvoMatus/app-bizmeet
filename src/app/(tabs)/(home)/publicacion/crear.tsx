@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useController, useForm, useFormState, type Control } from 'react-hook-form';
+import { useController, useForm, useFormState, type Control, type FieldErrors } from 'react-hook-form';
 
 import { useAuthToken } from '@/hooks/use-auth-token';
 import { useDiscardGuard } from '@/hooks/use-discard-guard';
@@ -155,7 +155,12 @@ function IndustrySelector({
   locked?: boolean;
 }) {
   const theme = useTheme();
-  const { field } = useController({ control, name: 'industries' });
+  const { field, fieldState } = useController({
+    control,
+    name: 'industries',
+    // En edición no se puede cambiar: no hay nada que validar.
+    rules: { validate: (value) => locked || value.length > 0 || 'Selecciona al menos un rubro.' },
+  });
   const selected: string[] = field.value ?? [];
 
   // UX preventiva simple: no deja agregar más rubros de los que alcanza el saldo total. La
@@ -214,6 +219,11 @@ function IndustrySelector({
           );
         })}
       </View>
+      {fieldState.error?.message && (
+        <ThemedText type="small" themeColor="error">
+          {fieldState.error.message}
+        </ThemedText>
+      )}
     </View>
   );
 }
@@ -391,6 +401,16 @@ export default function CrearPublicacionScreen() {
   const outOfQuota = typeQuota ? !typeQuota.permitida || typeQuota.saldo <= 0 : false;
   const canPublish = !blocked && !uploading && (editing ? !!post && hasChanges : !outOfQuota && !!quota && !quotaError);
 
+  const scrollRef = useRef<ScrollView>(null);
+  const industriesY = useRef(0);
+
+  // react-hook-form lleva solo al primer campo de texto con error; los rubros son chips, sin foco.
+  function onInvalid(errors: FieldErrors<CreatePostForm>) {
+    if (!errors.industries?.message || errors.title) return;
+    scrollRef.current?.scrollTo({ y: industriesY.current });
+    AccessibilityInfo.announceForAccessibility(errors.industries.message);
+  }
+
   function onSubmit(data: CreatePostForm) {
     if (!canPublish || submitting) return;
     setSubmitting(true);
@@ -526,7 +546,7 @@ export default function CrearPublicacionScreen() {
             <ActivityIndicator color={theme.accent} accessibilityLabel="Cargando publicación" style={styles.flex} />
           )
         ) : (
-          <ScrollView contentContainerStyle={styles.content}>
+          <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
             <ThemedText type="smallBold">Tipo de Publicación*</ThemedText>
             <TypeSelector selected={selectedType} onSelect={setSelectedType} locked={editing} />
             {editing ? (
@@ -541,14 +561,19 @@ export default function CrearPublicacionScreen() {
   
             <ThemedText type="smallBold">Especificaciones</ThemedText>
             <FormInput control={control} name="title" label="Título*" placeholder="Ej. Ofrezco servicio de auditoría" rules={{ required: 'Requerido' }} />
-            <IndustrySelector
-              control={control}
-              rubros={rubros}
-              error={rubrosError}
-              onRetry={reloadRubros}
-              saldoDisponible={typeQuota?.saldo ?? null}
-              locked={editing}
-            />
+            <View
+              onLayout={(e) => {
+                industriesY.current = e.nativeEvent.layout.y;
+              }}>
+              <IndustrySelector
+                control={control}
+                rubros={rubros}
+                error={rubrosError}
+                onRetry={reloadRubros}
+                saldoDisponible={typeQuota?.saldo ?? null}
+                locked={editing}
+              />
+            </View>
             <FormInput
               control={control}
               name="description"
@@ -581,7 +606,7 @@ export default function CrearPublicacionScreen() {
                         ? 'Guardar cambios'
                         : 'Publicar'
             }
-            onPress={handleSubmit(onSubmit)}
+            onPress={() => handleSubmit(onSubmit, onInvalid)()}
             disabled={!canPublish || submitting}
           />
           {outOfQuota && !blocked && (
