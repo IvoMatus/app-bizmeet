@@ -97,7 +97,6 @@ export default function MensajesScreen() {
         </ThemedText>
       </View>
       {bandeja && <QuotaCard cupo={bandeja.cupo} />}
-      <SearchField value={query} onChangeText={setQuery} placeholder="Buscar conversaciones" />
       <SegmentedControl<Filter>
         accessibilityLabel="Filtrar conversaciones"
         value={filter}
@@ -114,6 +113,8 @@ export default function MensajesScreen() {
           { value: 'qr', label: 'Por QR', badge: pendingQr ? String(pendingQr) : undefined, accessibilityLabel: pendingQr ? `Por QR, ${pendingQr}` : undefined },
         ]}
       />
+      {/* Después de las pestañas: busca dentro de la que está elegida. */}
+      <SearchField value={query} onChangeText={setQuery} placeholder="Buscar conversaciones" />
       {error && (
         <Pressable onPress={load} accessibilityRole="button" accessibilityLabel={`${error} Reintentar`} accessibilityLiveRegion="polite">
           <ThemedText style={[styles.centered, { color: theme.textMuted }]}>{error} Toca para reintentar.</ThemedText>
