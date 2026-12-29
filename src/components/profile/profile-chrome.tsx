@@ -1,10 +1,11 @@
 import { SymbolView } from 'expo-symbols';
-import { router, type Href } from 'expo-router';
+import { router, useSegments, type Href } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useMemo } from 'react';
 
+import { useUnreadNotifications } from '@/components/notifications/unread-notifications';
 import { ThemedText } from '@/components/themed-text';
 import { ProfileIcon, type ProfileIconName } from '@/components/profile/profile-icons';
 import { PersonAvatar } from '@/components/ui/avatar';
@@ -35,6 +36,14 @@ export function ProfileTopBar({ avatar, hasUnread, subtitle = 'Mi Perfil', onPre
   // de este header, y el nativo mide el inset recién después de montarse — el primer frame salía
   // con 0 y la barra saltaba hacia abajo (pestañeo en la primera visita a cada pestaña).
   const insets = useSafeAreaInsets();
+  const segments: string[] = useSegments();
+
+  function openNotifications() {
+    if (segments.at(-1) === 'notificaciones') return;
+    // Notificaciones vive en el Stack de Perfil: `desde` le dice a qué pestaña volver con "atrás".
+    const tab = segments[1];
+    router.push({ pathname: '/perfil/notificaciones', params: tab === 'perfil' ? {} : { desde: tab } }, { withAnchor: true });
+  }
 
   return (
     <View style={{ paddingTop: insets.top, backgroundColor: theme.navBackground }}>
@@ -57,7 +66,8 @@ export function ProfileTopBar({ avatar, hasUnread, subtitle = 'Mi Perfil', onPre
             {onPressSubtitle ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Empresa activa: ${subtitle}. Toca para cambiar de empresa.`}
+                // No `subtitle`: solo en Inicio es el nombre de la empresa, en las demás es el título de la pestaña.
+                accessibilityLabel={`Empresa activa: ${company?.name ?? 'sin elegir'}. Toca para cambiar de empresa.`}
                 onPress={onPressSubtitle}
                 hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
                 style={styles.subtitleButton}>
@@ -74,6 +84,8 @@ export function ProfileTopBar({ avatar, hasUnread, subtitle = 'Mi Perfil', onPre
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Notificaciones"
+            onPress={openNotifications}
+            hitSlop={Spacing.two}
             style={[styles.iconButton, { backgroundColor: theme.surfaceInset }]}>
             <ProfileIcon name="bell" color={theme.textMuted} width={18} height={18} />
             {hasUnread && <View style={[styles.dot, { backgroundColor: theme.accent }]} />}
@@ -93,7 +105,7 @@ export function ProfileTopBar({ avatar, hasUnread, subtitle = 'Mi Perfil', onPre
   );
 }
 
-type TabItem = { key: string; label: string; icon: ProfileIconName; dot?: boolean; href?: string };
+type TabItem = { key: string; label: string; icon: ProfileIconName; href?: string };
 
 // "pago" necesita la empresa activa para armar su `href` (?companyId=), por eso se resuelve en
 // el componente en vez de quedar fijo acá — sin empresa activa todavía (cargando o sin empresas)
@@ -102,13 +114,14 @@ const PROFILE_TABS: TabItem[] = ([
   { key: 'perfil', label: 'Perfil', icon: 'person', href: '/perfil' },
   { key: 'invitaciones', label: 'Invitaciones', icon: 'mail-plus', href: '/perfil/invitaciones' },
   { key: 'pago', label: 'Pago', icon: 'card' },
-  { key: 'notif', label: 'Notif.', icon: 'bell-outline', dot: true, href: '/perfil/notificaciones' },
+  { key: 'notif', label: 'Notif.', icon: 'bell-outline', href: '/perfil/notificaciones' },
 ] satisfies TabItem[]).filter((tab) => PAGOS_HABILITADOS || tab.key !== 'pago');
 
 /** Pestañas horizontales bajo el header. "Perfil" es la activa. */
 export function ProfileTabs({ activeKey = 'perfil' }: { activeKey?: string }) {
   const theme = useTheme();
   const { active } = useActiveCompany();
+  const { unread } = useUnreadNotifications();
 
   const tabs = useMemo(() => {
     if (!active) return PROFILE_TABS;
@@ -151,7 +164,7 @@ export function ProfileTabs({ activeKey = 'perfil' }: { activeKey?: string }) {
               style={[styles.tabLabel, { color: active ? theme.accent : theme.textMuted }]}>
               {tab.label}
             </ThemedText>
-            {tab.dot && <View style={[styles.dot, styles.tabDot, { backgroundColor: theme.accent }]} />}
+            {tab.key === 'notif' && unread > 0 && <View style={[styles.dot, styles.tabDot, { backgroundColor: theme.accent }]} />}
           </Pressable>
         );
       })}

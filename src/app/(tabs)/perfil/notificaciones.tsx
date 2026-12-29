@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useAuthToken } from '@/hooks/use-auth-token';
 
@@ -21,23 +22,44 @@ import { fetchNotifications, markNotificationsRead } from '@/utils/api';
  * el endpoint — no hay eventos históricos. Al abrir la vista se marcan todas como leídas (POST
  * /notifications/read) y el badge se actualiza con la respuesta; la lista ya cargada conserva sus
  * marcas de "no leída" para que se vea qué era nuevo.
+ *
+ * La lista se recarga al volver a la pantalla y al traer la app del segundo plano, sin vaciar lo que
+ * ya se ve ni perder el scroll. Sin polling: con la pantalla abierta no aparecen avisos nuevos solos.
  */
 export default function NotificacionesScreen() {
   const theme = useTheme();
   const getToken = useAuthToken();
   const { setUnread } = useUnreadNotifications();
+  const navigation = useNavigation();
+  // Pestaña desde la que se tocó la campana (ver ProfileTopBar); sin ella, "atrás" queda en Perfil.
+  const { desde } = useLocalSearchParams<{ desde?: string }>();
   const [notifications, setNotifications] = useState<AppNotification[] | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
 
+  // Cuántas hay en pantalla: al recargar se vuelven a pedir todas, no solo la primera página.
+  const shown = useRef(0);
+  // Solo vale la última carga: una recarga descarta el "Cargar más" que estuviera en curso.
+  const lastLoad = useRef(0);
+  const reloading = useRef(false);
+
   const load = useCallback(
     (cursor?: string) => {
+      const current = ++lastLoad.current;
+      reloading.current = !cursor;
       getToken()
         .then(async (token) => {
           if (!token) throw new Error('No se pudo obtener la sesión.');
-          const page = await fetchNotifications(token, { cursor });
-          const mapped = page.items.map(toAppNotification);
+          let page = await fetchNotifications(token, { cursor });
+          let items = page.items;
+          while (!cursor && page.nextCursor && items.length < shown.current) {
+            page = await fetchNotifications(token, { cursor: page.nextCursor });
+            items = [...items, ...page.items];
+          }
+          if (current !== lastLoad.current) return;
+          const mapped = items.map(toAppNotification);
+          shown.current = cursor ? shown.current + mapped.length : mapped.length;
           setNotifications((prev) => (cursor ? [...(prev ?? []), ...mapped] : mapped));
           setNextCursor(page.nextCursor);
           setError(null);
@@ -45,18 +67,38 @@ export default function NotificacionesScreen() {
           // queda como estaba (no rompe la vista).
           if (!cursor) markNotificationsRead(token).then(setUnread).catch(() => {});
         })
-        .catch((e: Error) => setError(e.message))
-        .finally(() => setLoadingMore(false));
+        .catch((e: Error) => current === lastLoad.current && setError(e.message))
+        .finally(() => {
+          if (current !== lastLoad.current) return;
+          reloading.current = false;
+          setLoadingMore(false);
+        });
     },
     [getToken, setUnread],
   );
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Al abrir, al volver (también por la barra de pestañas) y al traer la app del segundo plano. Solo
+  // con la pantalla a la vista: cargar marca todo como leído.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+      const sub = AppState.addEventListener('change', (state) => state === 'active' && load());
+      return () => sub.remove();
+    }, [load]),
+  );
+
+  useEffect(
+    () =>
+      navigation.addListener('beforeRemove', (e) => {
+        // Solo "atrás" (botón o gesto): tocar la pestaña Perfil (POP_TO_TOP) sí va a Mi Perfil.
+        if (desde && ['GO_BACK', 'POP'].includes(e.data.action.type)) navigation.getParent()?.navigate(desde);
+      }),
+    [navigation, desde],
+  );
 
   const handleLoadMore = () => {
-    if (!nextCursor || loadingMore) return;
+    // Durante una recarga no: el cursor puede cambiar.
+    if (!nextCursor || loadingMore || reloading.current) return;
     setLoadingMore(true);
     load(nextCursor);
   };
