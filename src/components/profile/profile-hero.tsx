@@ -56,13 +56,16 @@ export function ProfileAvatar({
 }
 
 /** Tarjeta hero de Ver Perfil: avatar, nombre, cargo, pills y botón "Editar Perfil".
+ * `planLabel`: null = el plan de la empresa activa todavía está cargando, sin pill.
  * `onQrPress`: botón "Mi QR" arriba a la derecha (sin empresa activa no se pasa). */
 export function ProfileHeroCard({
   profile,
+  planLabel,
   onEditPress,
   onQrPress,
 }: {
   profile: ProfileData;
+  planLabel: string | null;
   onEditPress?: () => void;
   onQrPress?: () => void;
 }) {
@@ -78,7 +81,7 @@ export function ProfileHeroCard({
         {!!profile.role && <ThemedText style={[styles.role, { color: theme.textMuted }]}>{profile.role}</ThemedText>}
       </View>
       <View style={styles.pills}>
-        <StatusPill label={profile.membership} />
+        {planLabel && <StatusPill label={planLabel} />}
       </View>
       <Pressable
         accessibilityRole="button"
@@ -157,6 +160,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   pills: {
+    // Alto de una StatusPill: al cambiar de empresa la pill falta hasta que llega el plan, y la tarjeta saltaba.
+    minHeight: 30,
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',

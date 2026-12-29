@@ -1,5 +1,6 @@
 
-import type { DocumentoIdentidad, UserProfileView } from '@/utils/api';
+import { PLAN_LABEL, TIPO_LABEL } from '@/components/company/company-card';
+import type { CompanyContext, DocumentoIdentidad, MyCompany, UserProfileView } from '@/utils/api';
 
 // Vista Perfil del usuario logueado (real, api-bizmeet) + mapper del form de Editar Perfil.
 
@@ -10,9 +11,6 @@ const COUNTRY_LABELS: Record<string, string> = { MX: 'México' };
 // tal cual. ponytail: fallback solo para perfiles viejos con el código de relleno 'CDMX' — borrar
 // cuando backend migre esos datos.
 const STATE_LABELS: Record<string, string> = { CDMX: 'Ciudad de México' };
-// Único valor confirmado del contrato (`experiencia: "PERFIL_BASICO" | ...`) — el resto del
-// enum no está documentado todavía; sin mapa, se muestra el código crudo (fallback abajo).
-const EXPERIENCE_LABELS: Record<string, string> = { PERFIL_BASICO: 'Perfil Básico' };
 
 const birthDateFormatter = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -35,7 +33,6 @@ export type ProfileData = {
   /** Cargo / posición ejecutiva: no existe en el modelo de User — vacío a propósito, el hero lo
    * oculta en vez de mostrar "—" (ver profile-hero.tsx). */
   role: string;
-  membership: string;
   birthDateLabel: string;
   ageLabel: string;
   contactLanguage: string;
@@ -51,8 +48,23 @@ export type ProfileData = {
 };
 
 /**
+ * Etiqueta bajo el nombre: plan vigente de la empresa activa, tal como lo calcula la API
+ * (`contexto.plan`, no `company.plan`, que es el elegido aunque no esté pago). null mientras carga, para
+ * no mostrar "Perfil Básico" por un instante. Partner y Club no tienen plan (la API ignora el que
+ * traen guardado): llevan su tipo.
+ */
+export function activePlanLabel(active: MyCompany | null | undefined, context: CompanyContext | null): string | null {
+  if (active === null) return 'Perfil Básico';
+  if (!active || !context) return null;
+  const { tipoEmpresa, plan, bloqueada } = context.contexto;
+  if (bloqueada) return 'Perfil Básico';
+  if (tipoEmpresa !== 'CLIENTE') return TIPO_LABEL[tipoEmpresa];
+  return plan === 'PERFIL_BASICO' ? 'Perfil Básico' : `Plan ${PLAN_LABEL[plan]}`;
+}
+
+/**
  * Arma la vista Perfil del usuario logueado con lo que ya devuelve api-bizmeet (nombre, foto,
- * celular, fecha de nacimiento + edad calculada, idiomas, residencia, CURP, experiencia) + correo
+ * celular, fecha de nacimiento + edad calculada, idiomas, residencia, CURP) + correo
  * de Clerk. Cargo y KYC todavía no tienen fuente propia (KYC queda en "—"; cargo vacío, ver
  * `role`). Contraseña/robustez/2FA se sacaron del todo del Perfil — son de Clerk, no de
  * api-bizmeet (misma decisión que en editar.tsx, ya confirmada).
@@ -65,7 +77,6 @@ export function buildProfileData(api: UserProfileView, clerk: { email?: string }
   return {
     fullName: [api.nombre, api.apellidoPaterno, api.apellidoMaterno].filter(Boolean).join(' '),
     role: '',
-    membership: EXPERIENCE_LABELS[api.experiencia] ?? api.experiencia,
     birthDateLabel: api.fechaNacimiento ? formatBirthDate(api.fechaNacimiento) : NO_DATA,
     ageLabel: api.fechaNacimiento ? `${calculateAge(api.fechaNacimiento)} años` : NO_DATA,
     contactLanguage: idiomas[0] ?? NO_DATA,

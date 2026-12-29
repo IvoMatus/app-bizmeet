@@ -12,7 +12,7 @@ import { ThemedText } from '@/components/themed-text';
 import { IdentitySection, KycSection, SecuritySection } from '@/components/profile/profile-sections';
 import { ProfileTabs } from '@/components/profile/profile-chrome';
 import { ProfileHeroCard } from '@/components/profile/profile-hero';
-import { buildProfileData, type ProfileData } from '@/components/profile/profile-data';
+import { activePlanLabel, buildProfileData, type ProfileData } from '@/components/profile/profile-data';
 import { showAlert } from '@/components/ui/app-alert';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -23,7 +23,7 @@ export default function PerfilScreen() {
   const signOut = useSignOut();
   const { user } = useUser();
   const getToken = useAuthToken();
-  const { active } = useActiveCompany();
+  const { active, context } = useActiveCompany();
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [uploadingId, setUploadingId] = useState(false);
@@ -102,6 +102,7 @@ export default function PerfilScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <ProfileHeroCard
           profile={profile}
+          planLabel={activePlanLabel(active, context)}
           onEditPress={() => router.push('/perfil/editar')}
           // El QR es de la persona + su empresa activa: sin empresa no hay QR.
           onQrPress={active ? () => router.push({ pathname: '/perfil/mi-qr', params: { nombre: profile.fullName } }) : undefined}

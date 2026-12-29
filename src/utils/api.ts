@@ -492,10 +492,10 @@ export type CompanyContext = {
   /** Estado real de la empresa (T2.3, campo nuevo a nivel raíz). `contexto.bloqueada` es otra
    * cosa (deriva de reglas de negocio existentes) — no asumir que son sinónimos; con
    * `SKIP_STRIPE=true` esto no cambia nada en dev, pero cuando Stripe esté activo
-   * `estado: 'PENDIENTE_PAGO'` implica `contexto.plan === 'PERFIL_BASICO'` aunque el plan
-   * elegido (guardado en `company.plan`) sea otro. */
+   * `estado: 'PENDIENTE_PAGO'` implica que `contexto.plan` (el vigente) es 'PERFIL_BASICO', o
+   * 'RED_PRIVADA' si está en la red de un Partner, aunque el elegido (`company.plan`) sea otro. */
   estado: 'ACTIVA' | 'PENDIENTE_PAGO' | 'BLOQUEADA';
-  contexto: { tipoEmpresa: string; plan: unknown; rol: string; bloqueada: boolean };
+  contexto: { tipoEmpresa: CompanyView['tipo']; plan: CompanyPlanCode | 'PERFIL_BASICO'; rol: string; bloqueada: boolean };
   alcance: unknown;
   /** Período de los cupos mensuales ('YYYY-MM') con el que se calcularon `derechos`. */
   periodo: string;
