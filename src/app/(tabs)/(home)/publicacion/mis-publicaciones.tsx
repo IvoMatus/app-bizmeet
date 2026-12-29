@@ -34,15 +34,24 @@ function QuotaRow({ quota, error, onRetry }: { quota: PostQuotaView | null; erro
   }
   if (!quota) return <ActivityIndicator color={theme.accent} style={{ marginVertical: Spacing.two }} />;
 
+  // `limite` llega null si ese tipo no está permitido (plan, rol o empresa bloqueada).
+  const cupos = Object.entries(quota.cupos);
   return (
-    <View style={styles.quotaRow}>
-      {Object.entries(quota.cupos).map(([tipo, q]) => (
-        <View key={tipo} style={[styles.quotaChip, { backgroundColor: theme.surfaceInset, borderColor: theme.surfaceBorder }]}>
-          <ThemedText type="small" style={{ color: theme.textMuted }}>
-            {POST_TYPE_LABEL[tipo as TipoPublicacion]} {q.saldo}/{q.limite}
-          </ThemedText>
-        </View>
-      ))}
+    <View style={styles.quota}>
+      <View style={styles.quotaRow}>
+        {cupos.map(([tipo, q]) => (
+          <View key={tipo} style={[styles.quotaChip, { backgroundColor: theme.surfaceInset, borderColor: theme.surfaceBorder }]}>
+            <ThemedText type="small" style={{ color: theme.textMuted }}>
+              {POST_TYPE_LABEL[tipo as TipoPublicacion]}: {q.limite === null ? 'no disponible' : `${q.saldo} de ${q.limite}`}
+            </ThemedText>
+          </View>
+        ))}
+      </View>
+      {cupos.some(([, q]) => q.limite !== null) && (
+        <ThemedText type="small" style={{ color: theme.textMuted }}>
+          Cada rubro de una publicación usa 1 cupo. Se renuevan cada mes.
+        </ThemedText>
+      )}
     </View>
   );
 }
@@ -156,10 +165,14 @@ function MisPublicaciones() {
           <View style={styles.headerButton} />
         </View>
 
-        <ThemedText type="small" style={{ color: theme.textMuted, paddingHorizontal: Spacing.three }}>
-          Cupos de este mes
-        </ThemedText>
-        {companyId && <QuotaRow quota={quota} error={quotaError} onRetry={loadQuota} />}
+        {companyId && (
+          <>
+            <ThemedText type="small" style={{ color: theme.textMuted, paddingHorizontal: Spacing.three }}>
+              Te quedan este mes
+            </ThemedText>
+            <QuotaRow quota={quota} error={quotaError} onRetry={loadQuota} />
+          </>
+        )}
 
         {error && (
           <Pressable onPress={active ? load : reloadCompany} accessibilityRole="button" accessibilityLabel="Reintentar">
@@ -179,7 +192,7 @@ function MisPublicaciones() {
             contentContainerStyle={styles.list}
             ListEmptyComponent={
               <ThemedText style={{ color: theme.textMuted, textAlign: 'center', marginTop: Spacing.five }}>
-                Todavía no publicaste nada este mes.
+                Todavía no publicaste nada.
               </ThemedText>
             }
             renderItem={({ item }) => <MyPostCard post={item} rubros={catalog} />}
@@ -211,12 +224,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  quota: {
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+  },
   quotaRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
   },
   quotaChip: {
     paddingHorizontal: Spacing.two,
