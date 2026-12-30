@@ -104,6 +104,9 @@ export const Colors = {
     warningSurface: '#fffbeb',
     errorSoft: '#fef2f2',
     errorBorder: '#fca5a5',
+    // "Me gusta" dado: corazón y número. Mismo rojo que `error` (AA como texto), con token propio para
+    // que no dependa del color de los errores.
+    like: '#cc2a1e',
     // Muro/Inicio (Figma 2043:1778 claro / 2043:3343 oscuro): fondo de la tarjeta de post y texto
     // de cuerpo (descripción, etiqueta secundaria) — azul intermedio entre textPrimary y textMuted.
     feedCard: '#ffffff',
@@ -188,6 +191,7 @@ export const Colors = {
     warningSurface: 'rgba(233, 168, 59, 0.12)',
     errorSoft: 'rgba(249, 112, 102, 0.12)',
     errorBorder: 'rgba(249, 112, 102, 0.35)',
+    like: '#fa7f76',
     feedCard: '#0d2130',
     textBody: '#afc3d6',
     cardShadow: '#000000',

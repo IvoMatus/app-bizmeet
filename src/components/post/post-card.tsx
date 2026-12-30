@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useState, type ComponentProps } from 'react';
+import { isValidElement, useState, type ComponentProps, type ReactElement } from 'react';
 import { Pressable, StyleSheet, View, type TextLayoutEventData, type ViewStyle } from 'react-native';
 
 import { POST_TYPE_LABEL, timeAgo } from '@/components/post/post-data';
 import { PostMediaHero } from '@/components/post/post-attachments';
+import { LikeIcon, usePostLike } from '@/components/post/use-post-like';
 import { rubroNombre } from '@/components/post/use-rubros-catalog';
 import { StatusPill, useStatusPalette, type StatusVariant } from '@/components/profile/profile-primitives';
 import { ThemedText } from '@/components/themed-text';
@@ -53,21 +54,27 @@ function rubroPalette(codigo: string | undefined): StatusVariant {
   return RUBRO_PALETTES[sum % RUBRO_PALETTES.length];
 }
 
-// ponytail: el slop de like/comentario se pisa en los 16px de gap entre ellos — inofensivo mientras
-// like esté deshabilitado (gana comentar, que va encima); revisar el gap al habilitarlo.
-const ACTION_HIT_SLOP = 15; // ícono de 15 + 2×15 ≈ 44 de target sin inflar la barra
+// Ícono de 15 + 2×15 ≈ 44 de target sin inflar la barra. El gap entre like y comentar (`socialLeft`)
+// es el doble, para que las dos áreas no se pisen.
+const ACTION_ICON = 15;
+const ACTION_HIT_SLOP = 15;
 
-/** Acción de la barra social. Sin `onPress` va deshabilitada (likes/guardar/compartir todavía no existen). */
+/** Acción de la barra social. Sin `onPress` va deshabilitada (sin permiso, o guardar/compartir, que
+ * todavía no existen). */
 function BarAction({
   label,
   icon,
   text,
+  textColor,
+  selected,
   style,
   onPress,
 }: {
   label: string;
-  icon: SymbolName;
+  icon: SymbolName | ReactElement;
   text?: string;
+  textColor?: string;
+  selected?: boolean;
   style?: ViewStyle;
   onPress?: () => void;
 }) {
@@ -77,12 +84,12 @@ function BarAction({
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={!onPress}
-      accessibilityState={{ disabled: !onPress }}
+      accessibilityState={{ disabled: !onPress, selected }}
       onPress={onPress}
       hitSlop={ACTION_HIT_SLOP}
       style={[styles.barAction, style]}>
-      <SymbolView tintColor={theme.textMuted} name={icon} size={15} />
-      {text && <ThemedText style={[styles.barActionLabel, { color: theme.textMuted }]}>{text}</ThemedText>}
+      {isValidElement(icon) ? icon : <SymbolView tintColor={theme.textMuted} name={icon} size={ACTION_ICON} />}
+      {text && <ThemedText style={[styles.barActionLabel, { color: textColor ?? theme.textMuted }]}>{text}</ThemedText>}
     </Pressable>
   );
 }
@@ -149,7 +156,7 @@ function PostDescription({ text }: { text: string }) {
 
 /** Tarjeta completa del feed (vista "COMPLETA" de GET /posts/feed, Figma 2043:1778 / 2043:3343):
  * autor + chip de rubro, título, copy, hero con el primer adjunto (ver `post-attachments.tsx`) y
- * barra social (solo Comentar está habilitado). Regla del usuario: la escala tipográfica es la del "Nuevo Modo Oscuro"
+ * barra social (Guardar y Compartir todavía deshabilitados). Regla del usuario: la escala tipográfica es la del "Nuevo Modo Oscuro"
  * en los dos modos; solo los colores cambian por modo. */
 export function PostCard({ post, rubros }: { post: PostView; rubros: Rubro[] | null }) {
   const theme = useTheme();
@@ -158,6 +165,7 @@ export function PostCard({ post, rubros }: { post: PostView; rubros: Rubro[] | n
   const variant = rubroPalette(firstRubro);
   const palette = useStatusPalette(variant);
   const comentarios = post.comentariosCount ?? 0;
+  const like = usePostLike(post.id);
 
   return (
     <Pressable
@@ -223,11 +231,17 @@ export function PostCard({ post, rubros }: { post: PostView; rubros: Rubro[] | n
 
       <PostMediaHero adjuntos={post.adjuntos} />
 
-      {/* TODO T3.3: likes — el backend hoy no los expone, así que va solo el ícono (sin "0" ni
-          números falsos). Guardar/Compartir sin endpoint todavía. */}
+      {/* Guardar/Compartir sin endpoint todavía. */}
       <View style={[styles.socialBar, { borderTopColor: theme.surfaceInset }]}>
         <View style={styles.socialLeft}>
-          <BarAction label="Me gusta (próximamente)" icon={{ ios: 'heart', android: 'favorite_border', web: 'favorite' }} />
+          <BarAction
+            label={like.label}
+            icon={<LikeIcon liked={like.liked} size={ACTION_ICON} />}
+            text={like.count ? String(like.count) : undefined}
+            textColor={like.liked ? theme.like : undefined}
+            selected={like.liked}
+            onPress={like.onPress}
+          />
           <BarAction
             label={comentarios ? `Comentar, ${comentarios} comentario${comentarios === 1 ? '' : 's'}` : 'Comentar'}
             icon={{ ios: 'bubble.right', android: 'chat_bubble_outline', web: 'chat_bubble' }}
@@ -444,7 +458,7 @@ const styles = StyleSheet.create({
   socialLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
+    gap: ACTION_HIT_SLOP * 2,
   },
   socialRight: {
     flexDirection: 'row',

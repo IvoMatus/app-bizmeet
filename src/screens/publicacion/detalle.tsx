@@ -13,6 +13,7 @@ import { PostAttachmentGallery } from '@/components/post/post-attachment-gallery
 import { PostComments, usePostComments } from '@/components/post/post-comments';
 import { POST_TYPE_LABEL, timeAgo } from '@/components/post/post-data';
 import { ImpactMetricsGrid, PostChannelsCard } from '@/components/post/post-extras';
+import { LikeIcon, usePostLike } from '@/components/post/use-post-like';
 import { rubroNombre, useRubrosCatalog } from '@/components/post/use-rubros-catalog';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -70,6 +71,7 @@ export default function PublicacionDetalleScreen() {
       prev?.vista === 'COMPLETA' ? { ...prev, post: { ...prev.post, comentariosCount: (prev.post.comentariosCount ?? 0) + delta } } : prev
     )
   );
+  const like = usePostLike(id);
   const [sendError, setSendError] = useState<string | null>(null);
   const inputRef = useRef<TextInput>(null);
   const scrollRef = useRef<ScrollView>(null);
@@ -266,12 +268,22 @@ export default function PublicacionDetalleScreen() {
           <PostChannelsCard socialMedia={post.socialMedia} companyName={post.empresa?.name ?? author?.name ?? null} />
 
           <View style={[styles.card, styles.reactionsCard, { backgroundColor: theme.cardElevated, borderColor: theme.surfaceBorder }]}>
-            {/* TODO T3.3: likes reales — el backend hoy no los expone. */}
-            <Pressable accessibilityRole="button" accessibilityLabel="Me gusta (próximamente)" disabled accessibilityState={{ disabled: true }} style={styles.reactionButton}>
-              <SymbolView tintColor={theme.textMuted} name={{ ios: 'heart', android: 'favorite_border', web: 'favorite' }} size={18} />
-              <ThemedText type="small" numberOfLines={1} style={{ color: theme.textMuted }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={like.label}
+              disabled={!like.onPress}
+              accessibilityState={{ disabled: !like.onPress, selected: like.liked }}
+              onPress={like.onPress}
+              style={styles.reactionButton}>
+              <LikeIcon liked={like.liked} size={18} />
+              <ThemedText type="small" numberOfLines={1} style={{ color: like.liked ? theme.like : theme.textMuted }}>
                 Me gusta
               </ThemedText>
+              {like.count > 0 && (
+                <ThemedText type="small" style={{ color: like.liked ? theme.like : theme.textMuted }}>
+                  {like.count}
+                </ThemedText>
+              )}
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -435,10 +447,13 @@ const styles = StyleSheet.create({
   },
   reactionsCard: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: Spacing.two,
   },
+  // Ancho según el contenido (no `flex: 1`): con el número de likes o letra grande, tres columnas iguales
+  // no alcanzan a 360dp y los textos se pisaban. Si no entran, bajan de línea.
   reactionButton: {
-    flex: 1,
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

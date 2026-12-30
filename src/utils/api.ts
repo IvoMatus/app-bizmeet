@@ -1,6 +1,7 @@
 import { reportAuthOutcome } from '@/hooks/use-auth-token';
 import { bootLog, bootTimer } from '@/utils/boot-log';
 import type { GalleryPhoto } from '@/utils/company-api';
+import { likesClock, saveLikes, type PostLike } from '@/utils/post-likes';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -596,6 +597,10 @@ export type PostView = {
   impactMetrics: ImpactMetric[];
   /** Opcional: una API anterior a los comentarios (T3.3) no lo manda. */
   comentariosCount?: number;
+  /** Opcionales por lo mismo. Para mostrarlos usar `usePostLike`, no estos: quedan viejos con el
+   * primer toque. `likedByMe` es de la persona, no de la empresa activa. */
+  likesCount?: number;
+  likedByMe?: boolean;
 };
 
 /** RN-PUB-06: lo único que ve el perfil básico de un requerimiento. */
@@ -624,6 +629,7 @@ export async function fetchPostsFeed(params: FeedParams, token: string): Promise
   if (params.cursor) qs.set('cursor', params.cursor);
   qs.set('limit', String(params.limit ?? 20));
 
+  const since = likesClock();
   const response = await fetch(`${API_URL}/posts/feed?${qs}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -631,7 +637,9 @@ export async function fetchPostsFeed(params: FeedParams, token: string): Promise
     const body = await response.json().catch(() => null);
     throw new Error(body?.message ?? `No se pudo cargar el muro (${response.status}).`);
   }
-  return response.json();
+  const feed: FeedView = await response.json();
+  if (feed?.vista === 'COMPLETA') saveLikes(feed.items, since);
+  return feed;
 }
 
 /** Mismo envoltorio que `FeedView`, para un solo post en vez de una lista (RN-PUB-07). */
@@ -647,6 +655,7 @@ export type PostDetailView =
  */
 export async function fetchPost(id: string, token: string, companyId?: string): Promise<PostDetailView> {
   const qs = companyId ? `?companyId=${companyId}` : '';
+  const since = likesClock();
   const response = await fetch(`${API_URL}/posts/${id}${qs}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -654,7 +663,9 @@ export async function fetchPost(id: string, token: string, companyId?: string): 
     const body = await response.json().catch(() => null);
     throw new Error(body?.message ?? `No se pudo cargar la publicación (${response.status}).`);
   }
-  return response.json();
+  const detail: PostDetailView = await response.json();
+  if (detail?.vista === 'COMPLETA') saveLikes([detail.post], since);
+  return detail;
 }
 
 export type CreatePostInput = {
@@ -1351,6 +1362,18 @@ export async function deletePostComment(postId: string, commentId: string, compa
   return apiRequest(`/posts/${postId}/comments/${commentId}?companyId=${companyId}`, token, 'No se pudo eliminar el comentario', {
     method: 'DELETE',
   });
+}
+
+// --- "Me gusta" de una publicación (T3.3) ---
+
+/** PUT /posts/:id/like — idempotente. 403 si `derechos.comment` lo niega; 404 si no ve la publicación. */
+export async function likePost(postId: string, companyId: string, token: string): Promise<PostLike> {
+  return apiRequest(`/posts/${postId}/like?companyId=${companyId}`, token, 'No se pudo guardar tu Me gusta', { method: 'PUT' });
+}
+
+/** DELETE /posts/:id/like — idempotente. */
+export async function unlikePost(postId: string, companyId: string, token: string): Promise<PostLike> {
+  return apiRequest(`/posts/${postId}/like?companyId=${companyId}`, token, 'No se pudo quitar tu Me gusta', { method: 'DELETE' });
 }
 
 function conversationsRequest<T>(path: string, token: string, fallback: string, init?: RequestInit): Promise<T> {
