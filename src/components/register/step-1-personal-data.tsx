@@ -17,6 +17,7 @@ import { COUNTRIES, LANGUAGES, REGIONS, regionOptions, subregionOptions } from '
 import { Spacing } from '@/constants/theme';
 import { useAccessibilityFocusOnMount } from '@/hooks/use-accessibility-focus-on-mount';
 import { useTheme } from '@/hooks/use-theme';
+import { takeIdentityPhoto } from '@/utils/identity-photo';
 
 const COUNTRY_CODES = [{ label: '+52 🇲🇽', value: '+52' }];
 
@@ -102,44 +103,33 @@ function ProfilePhotoPicker({ control }: { control: Control<PersonalDataForm> })
 function DocumentPhotoPicker({ control }: { control: Control<PersonalDataForm> }) {
   const theme = useTheme();
   const { field } = useController({ control, name: 'documentoIdentidadUri' });
+  const label = field.value ? 'Tomar otra foto del documento' : 'Tomar foto del documento';
 
-  async function pickDocument() {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      showAlert('Permiso requerido', 'Necesitamos acceso a tus fotos para subir el documento.');
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.8,
-    });
-    if (!result.canceled) {
-      field.onChange(result.assets[0].uri);
-    }
+  async function takePhoto() {
+    const photo = await takeIdentityPhoto();
+    if (photo) field.onChange(photo.uri);
   }
 
   return (
     <Pressable
       style={[styles.dropzone, { borderColor: theme.border }]}
-      onPress={pickDocument}
+      onPress={takePhoto}
       accessibilityRole="button"
-      accessibilityLabel={field.value ? 'Cambiar foto del documento' : 'Subir foto del documento'}
-      accessibilityHint="INE, pasaporte o cédula, en PNG o JPG"
+      accessibilityLabel={label}
+      accessibilityHint="Abre la cámara. No se aceptan fotos de la galería"
     >
       {field.value ? (
         <Image source={{ uri: field.value }} style={styles.documentPreview} />
       ) : (
         <SymbolView
           tintColor={theme.accent}
-          name={{ ios: 'doc.badge.plus', android: 'upload_file', web: 'upload' }}
+          name={{ ios: 'camera.fill', android: 'photo_camera', web: 'photo_camera' }}
           size={22}
         />
       )}
-      <ThemedText type="small">
-        {field.value ? 'Cambiar foto del documento' : 'Subir foto del documento'}
-      </ThemedText>
+      <ThemedText type="small">{label}</ThemedText>
       <ThemedText type="small" themeColor="textMuted">
-        INE, Pasaporte o Cédula · PNG/JPG hasta 10MB
+        No se aceptan fotos de la galería
       </ThemedText>
     </Pressable>
   );
@@ -165,7 +155,7 @@ type Step1PersonalDataProps = {
   initialValues?: Partial<PersonalDataForm>;
 };
 
-/** Paso 1: Datos personales — form + subida de foto de documento (revisión manual, C5). */
+/** Paso 1: Datos personales — form + foto del documento tomada con la cámara (revisión manual, C5). */
 export function Step1PersonalData({ onSubmit, submitLabel = 'Continuar al Paso 2', submitting, initialValues }: Step1PersonalDataProps) {
   const { control, handleSubmit, setValue } = useForm<PersonalDataForm>({ defaultValues: { ...defaultValues, ...initialValues } });
   const [pais, estado] = useWatch({ control, name: ['pais', 'estado'] });
@@ -204,7 +194,7 @@ export function Step1PersonalData({ onSubmit, submitLabel = 'Continuar al Paso 2
         </ThemedView>
         <ThemedText type="smallBold">Fotografía de documento de identificación</ThemedText>
         <ThemedText type="small" themeColor="textMuted">
-          Sube una foto clara de tu INE, pasaporte o cédula. Un administrador la revisará antes de validar tu cuenta.
+          Toma una foto clara de tu INE, pasaporte o cédula. Un administrador la revisará antes de validar tu cuenta.
         </ThemedText>
         <DocumentPhotoPicker control={control} />
       </ThemedView>

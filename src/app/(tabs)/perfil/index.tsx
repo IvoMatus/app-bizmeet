@@ -1,6 +1,5 @@
 import { useUser } from '@clerk/expo';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
@@ -17,6 +16,7 @@ import { showAlert } from '@/components/ui/app-alert';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { fetchUserProfile, uploadIdentityDocument } from '@/utils/api';
+import { takeIdentityPhoto } from '@/utils/identity-photo';
 
 export default function PerfilScreen() {
   const theme = useTheme();
@@ -50,24 +50,17 @@ export default function PerfilScreen() {
     }, [userId, email, getToken]),
   );
 
-  // Subir/reemplazar la identificación oficial (queda en revisión). Mismo flujo de permisos que la
-  // foto de perfil en Editar Perfil.
-  async function pickAndUploadIdentity() {
+  // Tomar (o volver a tomar) la foto de la identificación oficial y enviarla: queda en revisión.
+  async function takeAndUploadIdentity() {
     if (!userId) return;
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      showAlert('Permiso requerido', 'Necesitamos acceso a tus fotos para subir tu identificación.');
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
-    if (result.canceled) return;
+    const photo = await takeIdentityPhoto();
+    if (!photo) return;
 
-    const asset = result.assets[0];
     setUploadingId(true);
     try {
       const token = await getToken();
       if (!token) throw new Error('No se pudo obtener la sesión.');
-      const documento = await uploadIdentityDocument(userId, asset.uri, token, asset.mimeType);
+      const documento = await uploadIdentityDocument(userId, photo.uri, token, photo.mimeType);
       setProfile((prev) => (prev ? { ...prev, documentoIdentidad: documento } : prev));
     } catch (e) {
       showAlert('No se pudo subir tu identificación', e instanceof Error ? e.message : 'Ocurrió un error inesperado.');
@@ -109,7 +102,7 @@ export default function PerfilScreen() {
         />
         <IdentitySection profile={profile} />
         <SecuritySection profile={profile} />
-        <KycSection documento={profile.documentoIdentidad} onUpload={pickAndUploadIdentity} uploading={uploadingId} />
+        <KycSection documento={profile.documentoIdentidad} onTakePhoto={takeAndUploadIdentity} uploading={uploadingId} />
         {/* ponytail: logout temporal para pruebas; no está en el diseño, ubicarlo en Ajustes cuando exista */}
         <Pressable onPress={() => signOut()} style={styles.logout}>
           <ThemedText type="smallBold">Cerrar sesión</ThemedText>

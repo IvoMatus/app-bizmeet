@@ -66,7 +66,7 @@ const KYC_ESTADO: Record<DocumentoIdentidad['estado'], { pill: string; variant: 
   RECHAZADO: {
     pill: 'Rechazada',
     variant: 'error',
-    texto: 'No pudimos validarla. Sube una foto clara y completa de tu INE, pasaporte o cédula.',
+    texto: 'No pudimos validarla. Toma una foto clara y completa de tu INE, pasaporte o cédula.',
   },
 };
 
@@ -98,20 +98,20 @@ function IdentityDocumentImage({ documento }: { documento: DocumentoIdentidad })
   );
 }
 
-/** Tarjeta KYC: estado real de la identificación oficial (revisión manual) y CTA para subirla o
- * reemplazarla. El borde verde (`kyc`) solo cuando está validada. */
+/** Tarjeta KYC: estado real de la identificación oficial (revisión manual) y CTA para tomarle
+ * la foto (o volver a tomarla). El borde verde (`kyc`) solo cuando está validada. */
 export function KycSection({
   documento,
-  onUpload,
+  onTakePhoto,
   uploading,
 }: {
   documento?: DocumentoIdentidad;
-  onUpload: () => void;
+  onTakePhoto: () => void;
   uploading: boolean;
 }) {
   const theme = useTheme();
   const estado = documento ? KYC_ESTADO[documento.estado] : null;
-  const ctaLabel = !documento ? 'Subir identificación' : documento.estado === 'RECHAZADO' ? 'Subir de nuevo' : 'Reemplazar';
+  const ctaLabel = documento ? 'Tomar otra foto' : 'Tomar foto';
 
   return (
     <SectionCard kyc={documento?.estado === 'APROBADO'} eyebrow="KYC • Validación de identidad">
@@ -122,7 +122,7 @@ export function KycSection({
       <ThemedText style={[styles.body, { color: theme.textMuted }]}>
         {estado
           ? estado.texto
-          : 'Todavía no subiste tu identificación oficial (INE, pasaporte o cédula). La necesitamos para validar tu cuenta.'}
+          : 'Toma una foto clara de tu INE, pasaporte o cédula. La necesitamos para validar tu cuenta.'}
       </ThemedText>
       {documento && (
         <>
@@ -134,10 +134,11 @@ export function KycSection({
       )}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={ctaLabel}
+        accessibilityLabel={`${ctaLabel} de tu identificación`}
+        accessibilityHint="Abre la cámara"
         accessibilityState={{ disabled: uploading, busy: uploading }}
         disabled={uploading}
-        onPress={onUpload}
+        onPress={onTakePhoto}
         style={[styles.kycCta, { borderColor: theme.surfaceBorder, backgroundColor: theme.surfaceInset }]}>
         {uploading ? (
           <ActivityIndicator color={theme.accent} />
@@ -147,7 +148,7 @@ export function KycSection({
           </ThemedText>
         )}
       </Pressable>
-      <ThemedText style={[styles.hint, { color: theme.textMuted }]}>JPG o PNG de hasta 10 MB.</ThemedText>
+      <ThemedText style={[styles.hint, { color: theme.textMuted }]}>No se aceptan fotos de la galería.</ThemedText>
     </SectionCard>
   );
 }

@@ -8,7 +8,7 @@ import { createUserProfile, uploadIdentityDocument, uploadProfilePhoto, type Avi
  * perfil (alta con Google) — ver paso 1 en modo `completar`.
  *
  * Si falla crear el perfil, tira. Si falla subir la identificación, el perfil queda creado y devuelve
- * el motivo para avisarle al usuario (la puede volver a subir desde su Perfil). La foto es opcional y
+ * el motivo para avisarle al usuario (puede volver a tomar la foto desde su Perfil). La foto es opcional y
  * no avisa.
  */
 export async function saveRegisteredProfile(
@@ -54,5 +54,5 @@ export async function saveRegisteredProfile(
 
 /** Texto del aviso cuando el perfil se creó pero la identificación no se pudo subir. */
 export function identificacionPendienteMensaje(motivo: string) {
-  return `${motivo} Tu cuenta ya está creada: puedes subir tu identificación desde tu Perfil.`;
+  return `${motivo} Tu cuenta ya está creada: puedes tomar la foto de nuevo desde tu Perfil.`;
 }

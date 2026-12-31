@@ -54,7 +54,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "BizMeet usa la cámara para escanear el QR de contacto de otra persona.",
+          "cameraPermission": "BizMeet usa la cámara para tomar la foto de tu documento de identidad, escanear el QR de contacto de otra persona y grabar videos para tus publicaciones.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
